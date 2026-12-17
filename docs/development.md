@@ -104,8 +104,12 @@ Both use `ACF_DATA_DIR` and need no API token. See
 
 ## Tasks
 
-Tasks run in the CLI process with the fake agent backend (no model yet);
-see [stages](stages.md) for what the orchestrator does.
+Tasks run in the CLI process; no model is called yet. `--backend fake` runs
+the fake agent in-process; `--backend sandbox-fake` runs it in a sandbox per
+stage run (`--runner docker --image <image>`, or `--runner process` without
+isolation). Sandbox backends pin repository commits at intake, so they need
+the repositories to be reachable. See [stages](stages.md) for what the
+orchestrator does and [interfaces](interfaces.md) for the sandbox layout.
 
 ```
 uv run acf task submit examples/hello --text "Fix the typo" --label trivial --backend fake
@@ -117,6 +121,20 @@ uv run acf task replay <task> examples/hello --backend fake   # exit 1 if the pa
 uv run acf task run <task> examples/hello --backend fake [--recover]
 uv run acf task cancel <task>
 ```
+
+Sandboxes in Docker, with the factory image as sandbox image:
+
+```
+scripts/build-images.sh
+uv run acf task submit examples/hello --text "Fix the typo" --label trivial \
+    --backend sandbox-fake --image "$(cat build/last-image)"
+scripts/smoke-sandbox.sh "$(cat build/last-image)"        # task, retry, replay, cleanup
+ACF_TEST_SANDBOX_IMAGE="$(cat build/last-image)" uv run pytest tests/test_docker_runner.py
+```
+
+`ACF_DATA_DIR` must be under a directory the engine can mount (under
+`$HOME` with Colima); `ACF_DATA_DIR/runs` holds run directories while they
+run, `ACF_DATA_DIR/repos` the repository mirrors.
 
 `--fake STAGE=STEP[,STEP...]` gives the outcome of each attempt of a stage;
 a step is a declared outcome, `FAIL`, `TIMEOUT` or `INVALID` (an undeclared

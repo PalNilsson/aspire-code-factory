@@ -221,3 +221,59 @@ def test_replay_of_an_active_task_is_refused(
     [task] = _task_ids(capsys.readouterr().out)
     assert cli.main(["task", "replay", task, HELLO, "--backend", "fake"]) == 2
     assert "still active" in capsys.readouterr().err
+
+
+def test_task_in_process_sandboxes(
+    capsys: pytest.CaptureFixture[str], data_dir: Path, local_hello: Path
+) -> None:
+    argv = ["task", "submit", str(local_hello), "--text", "x", "--label", "trivial"]
+    argv += ["--backend", "sandbox-fake", "--runner", "process", "--fake", "implement=FAIL"]
+    assert cli.main(argv) == 0
+    out = capsys.readouterr().out
+    assert "done  stage deliver" in out
+    assert "run       implement failed" in out
+    [task] = _task_ids(out)
+    replay = ["task", "replay", task, str(local_hello), "--backend", "sandbox-fake"]
+    assert cli.main([*replay, "--runner", "process", "--fake", "implement=FAIL"]) == 0
+    assert f"replay matches {task}" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize(
+    ("extra", "message"),
+    [
+        (["--runner", "docker"], "--image is required"),
+        (["--runner", "process", "--fake-cost", "1"], "in-process fake backend only"),
+    ],
+)
+def test_sandbox_backend_usage_errors(
+    capsys: pytest.CaptureFixture[str], data_dir: Path, extra: list[str], message: str
+) -> None:
+    argv = ["task", "submit", HELLO, "--text", "x", "--backend", "sandbox-fake", *extra]
+    assert cli.main(argv) == 2
+    assert message in capsys.readouterr().err
+
+
+def test_docker_runner_that_is_not_available(
+    capsys: pytest.CaptureFixture[str], data_dir: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("PATH", "/nonexistent")
+    argv = ["task", "submit", HELLO, "--text", "x", "--backend", "sandbox-fake"]
+    assert cli.main([*argv, "--image", "img:1"]) == 2
+    assert "runner docker:" in capsys.readouterr().err
+
+
+def test_unreachable_repository_is_an_intake_error(
+    capsys: pytest.CaptureFixture[str], data_dir: Path, local_hello: Path, git_repo: Path
+) -> None:
+    import shutil
+
+    shutil.rmtree(git_repo)
+    argv = ["task", "submit", str(local_hello), "--text", "x"]
+    assert cli.main([*argv, "--backend", "sandbox-fake", "--runner", "process"]) == 1
+    assert "repository aspire-code-factory:" in capsys.readouterr().err
+
+
+def test_sandbox_fake_command_needs_inputs(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("ACF_SANDBOX_INPUTS", str(tmp_path))
+    with pytest.raises(FileNotFoundError):
+        cli.main(["sandbox", "fake"])

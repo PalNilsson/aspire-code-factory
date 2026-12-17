@@ -79,6 +79,13 @@ def test_submit_records_task_and_snapshot(store: Store, hello: Factory) -> None:
         "format": "acf.intake/v0",
         "givenLabels": ["Trivial", "trivial", "?"],
         "labels": ["trivial"],
+        "repositories": [
+            {
+                "id": "aspire-code-factory",
+                "url": "https://github.com/PalNilsson/aspire-code-factory",
+                "sha": None,
+            }
+        ],
         "request": "Fix the README.\n",
         "source": "github",
     }
@@ -165,3 +172,25 @@ def test_snapshot_that_is_not_an_intake_record(store: Store) -> None:
     digest = store.artifacts.put(b'{"request": "x"}')
     with pytest.raises(intake.IntakeError, match="not an intake record"):
         intake.read_intake(store, digest)
+
+
+def test_submit_pins_repository_commits(store: Store, hello: Factory) -> None:
+    urls: list[str] = []
+
+    def pin(url: str) -> str:
+        urls.append(url)
+        return "a" * 40
+
+    task = intake.submit(store, hello, "x", pin=pin)
+    record = intake.read_intake(store, store.task(task).snapshot)  # type: ignore[union-attr]
+    assert [(r.id, r.sha) for r in record.repositories] == [("aspire-code-factory", "a" * 40)]
+    assert urls == ["https://github.com/PalNilsson/aspire-code-factory"]
+
+
+def test_pinning_failure_is_an_intake_error(store: Store, hello: Factory) -> None:
+    def pin(url: str) -> str:
+        raise RuntimeError("unreachable")
+
+    with pytest.raises(intake.IntakeError, match="repository aspire-code-factory: unreachable"):
+        intake.submit(store, hello, "x", pin=pin)
+    assert store.tasks() == []

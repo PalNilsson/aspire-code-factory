@@ -1,3 +1,6 @@
+import os
+import shutil
+import subprocess
 from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import Any
@@ -130,3 +133,52 @@ def write_factory(tmp_path: Path) -> Callable[[dict[str, Any]], Path]:
         return root
 
     return write
+
+
+def git(*args: str, cwd: Path) -> str:
+    env = {
+        "GIT_AUTHOR_NAME": "t",
+        "GIT_AUTHOR_EMAIL": "t@example.org",
+        "GIT_COMMITTER_NAME": "t",
+        "GIT_COMMITTER_EMAIL": "t@example.org",
+        "GIT_CONFIG_GLOBAL": "/dev/null",
+        "PATH": os.environ.get("PATH", ""),
+        "HOME": str(cwd),
+    }
+    done = subprocess.run(
+        ["git", *args], cwd=cwd, env=env, capture_output=True, text=True, check=True
+    )
+    return done.stdout.strip()
+
+
+@pytest.fixture
+def git_repo(tmp_path: Path) -> Path:
+    """A local repository with one commit."""
+    if shutil.which("git") is None:
+        pytest.skip("git is not installed")
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    git("init", "-q", "-b", "main", cwd=repo)
+    (repo / "README.md").write_text("hello\n", encoding="utf-8")
+    git("add", ".", cwd=repo)
+    git("commit", "-q", "-m", "first", cwd=repo)
+    return repo
+
+
+@pytest.fixture
+def local_hello(tmp_path: Path, git_repo: Path) -> Path:
+    """examples/hello, working on the local repository instead of GitHub."""
+    root = tmp_path / "hello"
+    shutil.copytree(Path(__file__).resolve().parents[1] / "examples" / "hello", root)
+    config = root / "factory.yaml"
+    text = config.read_text(encoding="utf-8")
+    url = "https://github.com/PalNilsson/aspire-code-factory"
+    assert url in text
+    config.write_text(text.replace(url, git_repo.as_uri()), encoding="utf-8")
+    return root
+
+
+@pytest.fixture
+def run_git() -> Callable[..., str]:
+    """``run_git(*args, cwd=repo)``: git with a fixed identity and no global config."""
+    return git

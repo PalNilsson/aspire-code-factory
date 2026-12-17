@@ -9,10 +9,10 @@ digest. A replay creates a new task from the same snapshot (docs/stages.md).
 import json
 import re
 import unicodedata
-from collections.abc import Iterable, Sequence
+from collections.abc import Callable, Iterable, Sequence
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, ValidationError
+from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from pydantic.alias_generators import to_camel
 
 from aspire_cf.config import Factory
@@ -32,9 +32,7 @@ class IntakeError(ValueError):
     """A request cannot become a task."""
 
 
-class IntakeRecord(BaseModel):
-    """The snapshot artifact of a task (``intake.json``)."""
-
+class _Model(BaseModel):
     model_config = ConfigDict(
         extra="forbid",
         frozen=True,
@@ -43,6 +41,17 @@ class IntakeRecord(BaseModel):
         validate_by_alias=True,
     )
 
+
+class PinnedRepository(_Model):
+    id: str
+    url: str
+    #: The commit HEAD pointed to at intake; None if the task was submitted unpinned.
+    sha: str | None = None
+
+
+class IntakeRecord(_Model):
+    """The snapshot artifact of a task (``intake.json``)."""
+
     format: Literal["acf.intake/v0"] = INTAKE_FORMAT
     factory: str
     fingerprint: str  # of the factory files when the task was submitted
@@ -50,6 +59,7 @@ class IntakeRecord(BaseModel):
     labels: list[str]  # normalised, as in task.created
     given_labels: list[str]  # as the trigger gave them; untrusted
     request: str  # untrusted
+    repositories: list[PinnedRepository] = Field(default_factory=list[PinnedRepository])
 
     def to_bytes(self) -> bytes:
         data = self.model_dump(by_alias=True)
@@ -96,13 +106,26 @@ def submit(
     source: str = "cli",
     labels: Sequence[str] = (),
     actor: str = "cli",
+    pin: Callable[[str], str] | None = None,
 ) -> str:
-    """Record a new task with its intake record; returns the task id."""
+    """Record a new task with its intake record; returns the task id.
+
+    ``pin`` maps a repository URL to the commit its HEAD points to
+    (:func:`aspire_cf.repos.resolve_head`). Without it, no commits are
+    recorded, which is enough for backends that need no workspace.
+    """
     if not _SOURCE.match(source):
         raise IntakeError(f"source {source[:64]!r} is not a lower-case name")
     normalised = normalise_labels(labels)
     if len(normalised) > MAX_LABELS:
         raise IntakeError(f"{len(normalised)} labels; at most {MAX_LABELS} are allowed")
+    repositories: list[PinnedRepository] = []
+    for repo in factory.config.repositories:
+        try:
+            sha = None if pin is None else pin(repo.url)
+        except Exception as exc:  # e.g. RepoError: the repository cannot be reached
+            raise IntakeError(f"repository {repo.id}: {exc}") from None
+        repositories.append(PinnedRepository(id=repo.id, url=repo.url, sha=sha))
     record = IntakeRecord(
         factory=factory.config.id,
         fingerprint=factory.fingerprint,
@@ -110,6 +133,7 @@ def submit(
         labels=normalised,
         given_labels=list(labels),
         request=_check_request(request),
+        repositories=repositories,
     )
     return _create(store, actor, record.to_bytes(), record, replay_of=None)
 

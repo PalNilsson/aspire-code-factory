@@ -59,6 +59,18 @@ Kubernetes.
   them and the factory prunes old artifacts.
 - **No host-specific paths in code.**
 
+## Sandboxes
+
+The docker runner starts each stage run as `acf-<run>`, labelled with run
+and task, with `--read-only`, `--cap-drop ALL`, `no-new-privileges`,
+`--network none`, `--pull never`, CPU, memory and process limits, a tmpfs
+`/tmp` (also `$HOME`), and the caller's UID with group 0 (10001 when the
+caller is root; never root). Run directories are group-writable for group 0.
+No network is stricter than D28 allows: inputs are not redacted until the
+redaction filter exists, and models are reached through the gateway later.
+Workers that declare `secrets` or `egress` are refused for now.
+`scripts/smoke-sandbox.sh <image>` runs `examples/hello` this way.
+
 ## Known risks for ASPIRE
 
 | Risk | Why | Mitigation to test |
@@ -68,6 +80,8 @@ Kubernetes.
 | Creating Jobs on Kubernetes | Needs an RBAC role in our namespace | Ask the cluster admins early |
 | Apptainer in sandboxes | Needs user namespaces; a restricted Pod Security level will likely refuse it | Keep it out of the default sandbox |
 | Long requests | Streams and long agent steps cross ingress timeouts | Set ingress timeouts above the longest step |
+| Sandbox disk use | Bind-mounted `/outputs` and `/workspace` have no size limit; only reading the outputs is capped | A volume or filesystem quota per run |
+| Orphaned sandboxes | If the orchestrator dies, its container (labelled `acf.run`) keeps running | `acf task run --recover` with the same runner removes it; a periodic sweep once a service drives tasks |
 
 ## Ask the cluster admins before writing manifests
 

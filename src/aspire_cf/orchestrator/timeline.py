@@ -1,8 +1,9 @@
 """A task's events as short lines, for people and for comparing replays.
 
 Without ``ids`` the lines leave out what differs between a task and its
-replay (event times, run ids, the replay link), so two tasks that took the
-same path through the same configuration have equal timelines.
+replay (event times, run ids, the replay link, the content of logs), so two
+tasks that took the same path through the same configuration have equal
+timelines.
 """
 
 from collections.abc import Iterable
@@ -60,7 +61,9 @@ def timeline(events: Iterable[Event], *, ids: bool = False) -> list[str]:
                     text += f"  outcome {p.outcome}"
             case ArtifactCreated():
                 run_id = p.run or ""
-                text = f"artifact  {p.kind} {p.name}  {_short(p.digest)}"
+                # Logs carry times and durations, so a replay cannot reproduce them.
+                shown = _short(p.digest) if ids or p.kind != "log" else "(log)"
+                text = f"artifact  {p.kind} {p.name}  {shown}"
             case CostRecorded():
                 run_id = p.run
                 text = f"cost      ${p.usd:.4f}  model {p.model}"

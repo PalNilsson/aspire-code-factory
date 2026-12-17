@@ -45,26 +45,54 @@ class FakeBackend:
             return RunOutput(status="failed", costs=costs, log=b"fake backend: run failed\n")
         if step == TIMEOUT:
             return RunOutput(status="timed_out", costs=costs, log=b"fake backend: timed out\n")
-        outcome = UNDECLARED if step == INVALID else step
-        files: dict[str, bytes] = {}
-        listed: list[dict[str, str]] = []
-        if "report" in (request.spec.deliverable or []):
-            files["report.md"] = (
-                "# Report\n\n"
-                "Written by the fake agent backend; no model was called.\n\n"
-                f"- Stage: {request.stage}\n"
-                f"- Attempt: {request.attempt}\n"
-                f"- Snapshot: {request.snapshot}\n"
-            ).encode()
-            listed.append({"path": "report.md", "kind": "report", "mediaType": "text/markdown"})
-        result = {
-            "outcome": outcome,
-            "summary": f"Fake {request.stage} run {request.attempt}: {outcome}.",
-            "artifacts": listed,
-            "metrics": {"attempt": request.attempt},
-        }
-        data = (json.dumps(result, indent=2, sort_keys=True) + "\n").encode()
-        return RunOutput(status="completed", result_json=data, files=files, costs=costs)
+        result, files = fake_output(
+            stage=request.stage,
+            attempt=request.attempt,
+            step=step,
+            deliverable=request.spec.deliverable or [],
+            snapshot=request.snapshot,
+        )
+        return RunOutput(status="completed", result_json=result, files=files, costs=costs)
+
+
+def fake_output(
+    *,
+    stage: str,
+    attempt: int,
+    step: str,
+    deliverable: Sequence[str],
+    snapshot: str,
+    notes: Sequence[str] = (),
+) -> tuple[bytes, dict[str, bytes]]:
+    """``result.json`` and artifact files for a completed fake run.
+
+    ``step`` is an outcome or ``INVALID``. A report is written when the stage
+    delivers one; ``notes`` are extra lines for it. Also used by the fake
+    agent inside a sandbox (``acf sandbox fake``).
+    """
+    outcome = UNDECLARED if step == INVALID else step
+    files: dict[str, bytes] = {}
+    listed: list[dict[str, str]] = []
+    if "report" in deliverable:
+        lines = [
+            "# Report",
+            "",
+            "Written by the fake agent backend; no model was called.",
+            "",
+            f"- Stage: {stage}",
+            f"- Attempt: {attempt}",
+            f"- Snapshot: {snapshot}",
+            *(f"- {note}" for note in notes),
+        ]
+        files["report.md"] = ("\n".join(lines) + "\n").encode()
+        listed.append({"path": "report.md", "kind": "report", "mediaType": "text/markdown"})
+    result = {
+        "outcome": outcome,
+        "summary": f"Fake {stage} run {attempt}: {outcome}.",
+        "artifacts": listed,
+        "metrics": {"attempt": attempt},
+    }
+    return (json.dumps(result, indent=2, sort_keys=True) + "\n").encode(), files
 
 
 def parse_script(items: Iterable[str]) -> dict[str, list[str]]:

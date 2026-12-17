@@ -1,7 +1,8 @@
 """``acf task`` commands (the parser is in :mod:`aspire_cf.cli`).
 
-Tasks run in the CLI process until they leave ``active``. The only backend
-so far is the fake one, so ``--backend fake`` is required.
+Tasks run in the CLI process until they leave ``active``. Backends: ``fake``
+(in-process) and ``sandbox-fake`` (the fake agent in a sandbox, started by
+the docker or process runner).
 """
 
 import argparse
@@ -22,8 +23,15 @@ from aspire_cf.orchestrator import (
     recover,
     timeline,
 )
+from aspire_cf.orchestrator.backend import RunRequest
+from aspire_cf.repos import RepoCache, resolve_head
+from aspire_cf.runner import DockerRunner, ProcessRunner, Runner, RunnerError, SandboxBackend
+from aspire_cf.sandbox import ENV_FAKE_STEP
 from aspire_cf.settings import data_dir_from_env
 from aspire_cf.store import Store, StoreError, TaskView
+
+#: The command after the image's entry point (acf) that runs the fake agent.
+FAKE_AGENT_COMMAND = ("sandbox", "fake")
 
 
 class _UsageError(ValueError):
@@ -37,7 +45,7 @@ def _factory(directory: Path) -> Factory:
         raise _UsageError(f"{directory}: invalid factory\n  " + "\n  ".join(exc.problems)) from None
 
 
-def _backend(args: argparse.Namespace, factory: Factory) -> AgentBackend:
+def _backend(store: Store, args: argparse.Namespace, factory: Factory) -> AgentBackend:
     try:
         script = parse_script(args.fake)
     except ValueError as exc:
@@ -47,7 +55,40 @@ def _backend(args: argparse.Namespace, factory: Factory) -> AgentBackend:
         raise _UsageError("--fake: " + "; ".join(problems))
     if args.fake_cost < 0:
         raise _UsageError("--fake-cost must not be negative")
-    return FakeBackend(script, cost_usd=args.fake_cost)
+    fake = FakeBackend(script, cost_usd=args.fake_cost)
+    if args.backend == "fake":
+        return fake
+    if args.fake_cost:
+        raise _UsageError("--fake-cost applies to the in-process fake backend only")
+    runner: Runner
+    if args.runner == "docker":
+        if not args.image:
+            raise _UsageError("--image is required with the docker runner")
+        runner = DockerRunner()
+    else:
+        runner = ProcessRunner()
+    try:
+        runner.check(args.image if args.runner == "docker" else None)
+    except RunnerError as exc:
+        raise _UsageError(f"runner {args.runner}: {exc}") from None
+
+    def environment(request: RunRequest) -> dict[str, str]:
+        return {ENV_FAKE_STEP: fake.step(request)}
+
+    data_dir = data_dir_from_env()
+    try:
+        return SandboxBackend(
+            store,
+            factory,
+            runner,
+            image=args.image or "local",
+            command=FAKE_AGENT_COMMAND,
+            runs_dir=data_dir / "runs",
+            repos=RepoCache(data_dir / "repos"),
+            environment=environment,
+        )
+    except RunnerError as exc:
+        raise _UsageError(str(exc)) from None
 
 
 def _summary(task: TaskView) -> str:
@@ -77,8 +118,11 @@ def _submit(store: Store, args: argparse.Namespace) -> int:
     factory = _factory(args.factory)
     orchestrator = None
     if not args.no_run:
-        orchestrator = Orchestrator(store, factory, _backend(args, factory))
-    task = submit(store, factory, _request_text(args), source=args.source, labels=args.label)
+        orchestrator = Orchestrator(store, factory, _backend(store, args, factory))
+    pin = resolve_head if args.backend != "fake" else None  # sandboxes need a workspace
+    task = submit(
+        store, factory, _request_text(args), source=args.source, labels=args.label, pin=pin
+    )
     view = orchestrator.drive(task) if orchestrator else store.task(task)
     assert view is not None
     _print_task(store, view, ids=False)
@@ -87,9 +131,12 @@ def _submit(store: Store, args: argparse.Namespace) -> int:
 
 def _run(store: Store, args: argparse.Namespace) -> int:
     factory = _factory(args.factory)
-    orchestrator = Orchestrator(store, factory, _backend(args, factory))
+    backend = _backend(store, args, factory)
+    orchestrator = Orchestrator(store, factory, backend)
     if args.recover:
         for run in recover(store, args.task):
+            if isinstance(backend, SandboxBackend):
+                backend.discard(run)
             print(f"{run}: marked failed")
     _print_task(store, orchestrator.drive(args.task), ids=False)
     return 0
@@ -97,7 +144,7 @@ def _run(store: Store, args: argparse.Namespace) -> int:
 
 def _replay(store: Store, args: argparse.Namespace) -> int:
     factory = _factory(args.factory)
-    orchestrator = Orchestrator(store, factory, _backend(args, factory))
+    orchestrator = Orchestrator(store, factory, _backend(store, args, factory))
     original = store.task(args.task)
     if original is None:
         raise _UsageError(f"task {args.task} does not exist")

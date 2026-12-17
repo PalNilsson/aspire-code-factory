@@ -58,6 +58,7 @@ the orchestrator refuses factories that use them.
 
 **Replay.** A replay is a new task with the same snapshot and a
 `replay_of` link. With the same configuration and a deterministic backend
-it takes the same path, which `acf task replay` checks. The snapshot records
+it takes the same path, which `acf task replay` checks (log contents, which
+hold times, are not compared). The snapshot records
 a fingerprint of the factory files, so a replay under a changed
 configuration is reported as such.

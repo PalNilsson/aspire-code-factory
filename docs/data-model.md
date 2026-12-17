@@ -80,13 +80,14 @@ Code: `aspire_cf.intake`. The intake record is the task's snapshot artifact
 | `source` | Trigger kind, e.g. `cli` |
 | `labels`, `givenLabels` | Normalised labels (as in `task.created`); labels as given |
 | `request` | The request text (untrusted) |
+| `repositories` | Id, URL and the commit `HEAD` pointed to at intake (null if submitted for a backend without workspace) |
 
 Labels are normalised to lower-case tokens: accents removed, other
 characters and spaces become `-`, at most 63 characters, duplicates and
 empty labels dropped (`Good First Issue` → `good-first-issue`). At most 32
 labels; the request must not be empty or larger than 1 MiB. Identical
-requests share one snapshot file. Repository SHAs and attachments come with
-the container runner.
+requests share one snapshot file. Commits are pinned with `git ls-remote`,
+so a task and its replays see the same code. Attachments come later.
 
 ## Event types
 

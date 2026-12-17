@@ -1,4 +1,6 @@
-"""Command line: ``acf serve``, ``validate``, ``schema``, ``store``, ``task`` and ``version``."""
+"""Command line: ``acf serve``, ``validate``, ``schema``, ``store``, ``task``, ``sandbox``
+and ``version``.
+"""
 
 import argparse
 import logging
@@ -109,7 +111,19 @@ def _store(command: str, task: str | None, after: int) -> int:
 
 
 def _add_backend(parser: argparse.ArgumentParser) -> None:
-    parser.add_argument("--backend", required=True, choices=["fake"], help="agent backend")
+    parser.add_argument(
+        "--backend",
+        required=True,
+        choices=["fake", "sandbox-fake"],
+        help="fake: in-process; sandbox-fake: the fake agent in a sandbox (acf sandbox fake)",
+    )
+    parser.add_argument(
+        "--runner",
+        choices=["docker", "process"],
+        default="docker",
+        help="sandbox runner (process: no isolation, for trying things out)",
+    )
+    parser.add_argument("--image", help="sandbox image (docker runner), e.g. the factory image")
     parser.add_argument(
         "--fake",
         action="append",
@@ -170,6 +184,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     events.add_argument("--after", type=int, default=0, help="only events after this seq")
     store_sub.add_parser("rebuild", help="rebuild the projections from the event log")
     _add_task_parser(sub.add_parser("task", help="submit and run tasks (ACF_DATA_DIR)"))
+    sandbox = sub.add_parser("sandbox", help="commands that run inside a sandbox")
+    sandbox_sub = sandbox.add_subparsers(dest="sandbox_command", required=True)
+    sandbox_sub.add_parser("fake", help="the fake agent: read /inputs, write /outputs")
     sub.add_parser("version", help="print version and commit")
     args = parser.parse_args(argv)
 
@@ -188,6 +205,11 @@ def main(argv: Sequence[str] | None = None) -> int:
         from aspire_cf import cli_task
 
         return cli_task.main(args)
+
+    if args.command == "sandbox":
+        from aspire_cf.sandbox import fake_agent
+
+        return fake_agent()
 
     if args.command == "version":
         info = buildinfo.current()

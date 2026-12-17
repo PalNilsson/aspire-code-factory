@@ -47,6 +47,9 @@ models are reached only through the factory gateway with a per-run,
 budget-capped token, and the factory, not the sandbox, pushes to GitHub.
 It does not solve isolation on aipanda033 (host networking; open question 9).
 
+Status: the filter does not exist yet, so `/inputs` is not redacted and
+sandboxes run with no network at all.
+
 ## Packs add rules
 
 Redaction rules are an extension point. The [PanDA pack](panda-pack.md)

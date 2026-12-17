@@ -4,18 +4,30 @@
 
 ## Runner
 
-Creates one isolated sandbox per stage run: `start`, `status`,
-`stream_logs`, `collect`, `cancel`, `cleanup`. Implementations: local
-containers first, Kubernetes Jobs later.
+Creates one isolated sandbox per stage run (`aspire_cf.runner`): `check`,
+`start`, `status`, `logs`, `cancel`, `cleanup`. Implementations: `docker`
+(local containers; hardening in [containers](containers.md)), `process`
+(same layout as a local process, no isolation, for tests and trials);
+Kubernetes Jobs later. Log streaming comes with the API.
 
-Every sandbox has the same layout:
+Every sandbox has the same layout (`aspire_cf.sandbox`):
 
 | Path | Contents |
 |---|---|
-| `/workspace` | Repository at the snapshot SHA or task branch |
-| `/inputs/` | Task context, assembled prompts, attachments |
+| `/workspace/<repo-id>/` | Each repository at the commit pinned at intake; no remote |
+| `/inputs/task.json` | Task, run, stage, attempt, declared outcomes, deliverable, worker, model profile, timeout, snapshot digest, file list, repositories |
+| `/inputs/prompt.md`, `role.md`, `request.md` | Stage prompt, worker role prompt, request text (untrusted) |
+| `/inputs/artifacts/NNN-<name>` | The task's earlier artifacts |
 | `/outputs/result.json` | Required: outcome, summary, artifact list, metrics |
-| `/outputs/artifacts/` | Files to keep |
+| `/outputs/artifacts/` | Files to keep, all listed in `result.json` |
+
+`/inputs` is read-only. The working directory is the repository when there
+is one. The sandbox backend (`SandboxBackend`) prepares the directories
+under `ACF_DATA_DIR/runs/<run>`, waits for the sandbox up to the run's
+timeout, reads the outputs and removes sandbox and directories. Outputs are
+read without following symbolic links, only regular files, at most 100
+files, 64 MiB each and 256 MiB in all; anything else fails the run. A
+non-zero exit fails the run (its `result.json` is kept as evidence).
 
 The orchestrator rejects outcomes the stage did not declare.
 
@@ -41,7 +53,9 @@ checked outcome reaches the event log.
 - `direct-model` calls a model with prepared context and no workspace
   access. Used by reviewer and reporter.
 - `fake` (tests and `acf task --backend fake`) stands in for every worker's
-  backend and calls no model. It picks each run's outcome from a script by stage and attempt, or else the first
+  backend and calls no model. `sandbox-fake` runs the same fake agent
+  inside a sandbox (`acf sandbox fake`), to exercise runner and contract
+  until a harness replaces it. It picks each run's outcome from a script by stage and attempt, or else the first
   declared outcome, and writes a report where one is required; its output
   depends only on stage, attempt and snapshot.
 
