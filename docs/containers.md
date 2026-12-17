@@ -18,7 +18,8 @@ Kubernetes.
 ## Build
 
 - Base `python:3.12-slim-bookworm`, virtual environment in `/opt/venv`,
-  `tini` as PID 1 (agents start many subprocesses).
+  `tini` as PID 1 (agents start many subprocesses): the static release
+  binary, pinned by SHA-256, as Debian bookworm has no tini package.
 - amd64 is required (the cluster); arm64 too, so sandboxes run natively on
   the Mac.
 - One build script: fixed platforms, tag `<version>-<commit>`, refuses a

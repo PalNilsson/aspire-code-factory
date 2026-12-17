@@ -75,6 +75,16 @@ def test_images_run_as_non_root_under_tini() -> None:
         assert "VOLUME" not in text, "declare volumes in Compose/Kubernetes, not the image"
 
 
+def test_downloads_in_images_are_pinned_by_checksum() -> None:
+    for dockerfile in DOCKERFILES:
+        text = read(dockerfile).replace("\\\n", " ")
+        for line in re.findall(r"^ADD\s.*$", text, flags=re.MULTILINE):
+            if "://" in line:
+                assert re.search(r"--checksum=sha256:[0-9a-f]{64}\s", line), (
+                    f"{dockerfile.name}: download without a SHA-256 checksum: {line[:80]}"
+                )
+
+
 def test_compose_hardening() -> None:
     text = read(ROOT / "compose.yaml")
     for rule in ("read_only: true", "cap_drop: [ALL]", "no-new-privileges:true", "_FILE:"):
