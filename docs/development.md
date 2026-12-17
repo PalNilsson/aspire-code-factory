@@ -102,6 +102,26 @@ uv run acf store rebuild                                 # projections from the 
 Both use `ACF_DATA_DIR` and need no API token. See
 [data model](data-model.md).
 
+## Tasks
+
+Tasks run in the CLI process with the fake agent backend (no model yet);
+see [stages](stages.md) for what the orchestrator does.
+
+```
+uv run acf task submit examples/hello --text "Fix the typo" --label trivial --backend fake
+uv run acf task submit examples/hello --file request.md --backend fake \
+    --fake implement=FAIL,ready --fake-cost 0.25      # script outcomes per attempt
+uv run acf task list [--state needs_human]
+uv run acf task show <task>                           # timeline with times and run ids
+uv run acf task replay <task> examples/hello --backend fake   # exit 1 if the path differs
+uv run acf task run <task> examples/hello --backend fake [--recover]
+uv run acf task cancel <task>
+```
+
+`--fake STAGE=STEP[,STEP...]` gives the outcome of each attempt of a stage;
+a step is a declared outcome, `FAIL`, `TIMEOUT` or `INVALID` (an undeclared
+outcome). Later attempts use the stage's first declared outcome.
+
 ## Dependencies
 
 ```

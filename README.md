@@ -83,7 +83,9 @@ alternative to a pull request, and requires an independent reviewer.
 
 **Status:** Phase 1 — walking skeleton. Done: project scaffolding, API
 probes, images and CI; the `factory.yaml` schema and the `examples/hello`
-factory; the event store with projections and artifacts. See [roadmap](docs/roadmap.md) and
+factory; the event store with projections and artifacts; CLI intake and the
+orchestrator (router, transitions, limits, budgets, replay) with a fake
+agent backend. See [roadmap](docs/roadmap.md) and
 [development](docs/development.md).
 
 ## Documentation

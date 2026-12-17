@@ -87,6 +87,7 @@ class TaskCreated(Payload):
     source: Name = Field(description="Trigger kind, e.g. cli, github")
     labels: list[Label] = Field(default_factory=list[str], max_length=32)
     snapshot: Digest = Field(description="Intake record: payload, attachments, versions")
+    replay_of: TaskId | None = Field(default=None, description="The task this one replays")
 
 
 class TaskRouted(Payload):

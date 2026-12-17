@@ -19,12 +19,40 @@ Every sandbox has the same layout:
 
 The orchestrator rejects outcomes the stage did not declare.
 
+`result.json` (`aspire_cf.orchestrator.result`):
+
+```json
+{
+  "outcome": "ready",
+  "summary": "One paragraph for the report.",
+  "artifacts": [{"path": "report.md", "kind": "report", "mediaType": "text/markdown"}],
+  "metrics": {"tests_passed": 12}
+}
+```
+
+`kind` is one of `transcript`, `spec`, `diff`, `log`, `report`, `note`,
+`other`. The file is untrusted: it is stored as an artifact, and only the
+checked outcome reaches the event log.
+
 ## Agent backends
 
 - `coding-agent` wraps an existing headless coding-agent harness (file
   edits, commands). Used by triager, spec writer and builder.
 - `direct-model` calls a model with prepared context and no workspace
   access. Used by reviewer and reporter.
+- `fake` (tests and `acf task --backend fake`) stands in for every worker's
+  backend and calls no model. It picks each run's outcome from a script by stage and attempt, or else the first
+  declared outcome, and writes a report where one is required; its output
+  depends only on stage, attempt and snapshot.
+
+The interface (`aspire_cf.orchestrator.backend`): `run(RunRequest) →
+RunOutput`. The request carries task, run, stage and attempt, the stage,
+worker and model profile, the prompt, the snapshot digest, the task's
+artifacts so far and a timeout. The output is the sandbox's status
+(`completed`, `failed`, `timed_out`), the raw `result.json`, the files from
+`/outputs/artifacts/`, a log and costs. Costs come from the model gateway,
+never from the sandbox. The orchestrator, not the backend, decides whether
+the output is acceptable.
 
 ## Model registry
 

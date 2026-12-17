@@ -93,3 +93,131 @@ def test_store_command_reports_a_bad_store(
     (data_dir / "factory.db").write_bytes(b"garbage" * 100)
     assert cli.main(["store", "events"]) == 1
     assert "store error" in capsys.readouterr().err
+
+
+HELLO = str(Path(__file__).resolve().parents[1] / "examples" / "hello")
+
+
+def _task_ids(out: str) -> list[str]:
+    return [line.split()[0] for line in out.splitlines() if line.startswith("task-")]
+
+
+def test_task_submit_runs_to_done(capsys: pytest.CaptureFixture[str], data_dir: Path) -> None:
+    code = cli.main(
+        ["task", "submit", HELLO, "--text", "Fix it", "--label", "Trivial", "--backend", "fake"]
+    )
+    out = capsys.readouterr().out
+    assert code == 0
+    [task] = _task_ids(out)
+    assert f"{task}  done  stage deliver" in out
+    assert "routed    → implement (rule 0)" in out
+    assert "state     done (delivered)" in out
+
+    assert cli.main(["task", "show", task]) == 0
+    shown = capsys.readouterr().out
+    assert "[run-" in shown  # show includes run ids and times
+    assert cli.main(["task", "list", "--state", "done"]) == 0
+    assert _task_ids(capsys.readouterr().out) == [task]
+
+
+def test_task_submit_from_file_with_script_and_cost(
+    capsys: pytest.CaptureFixture[str], data_dir: Path, tmp_path: Path
+) -> None:
+    request = tmp_path / "request.md"
+    request.write_text("A bigger change\n", encoding="utf-8")
+    argv = ["task", "submit", HELLO, "--file", str(request), "--backend", "fake"]
+    argv += ["--fake", "implement=FAIL,FAIL,FAIL", "--fake-cost", "0.25"]
+    assert cli.main(argv) == 0
+    out = capsys.readouterr().out
+    assert "needs_human  stage implement  cost $1.0000" in out
+    assert "limit     max_runs in implement  maximum 3  observed 4" in out
+
+
+def test_task_submit_without_running_then_run(
+    capsys: pytest.CaptureFixture[str], data_dir: Path
+) -> None:
+    argv = ["task", "submit", HELLO, "--text", "x", "--no-run", "--backend", "fake"]
+    assert cli.main(argv) == 0
+    [task] = _task_ids(capsys.readouterr().out)
+    assert cli.main(["task", "list", "--state", "active"]) == 0
+    assert _task_ids(capsys.readouterr().out) == [task]
+    assert cli.main(["task", "run", task, HELLO, "--backend", "fake", "--recover"]) == 0
+    assert f"{task}  done" in capsys.readouterr().out
+
+
+def test_task_replay(capsys: pytest.CaptureFixture[str], data_dir: Path) -> None:
+    argv = ["task", "submit", HELLO, "--text", "x", "--backend", "fake"]
+    assert cli.main([*argv, "--fake", "triage=FAIL,implement"]) == 0
+    [task] = _task_ids(capsys.readouterr().out)
+
+    assert (
+        cli.main(["task", "replay", task, HELLO, "--backend", "fake", "--fake", "triage=FAIL"]) == 0
+    )
+    assert f"replay matches {task}" in capsys.readouterr().out
+
+    assert cli.main(["task", "replay", task, HELLO, "--backend", "fake"]) == 1
+    assert f"replay differs from {task}" in capsys.readouterr().out
+
+
+def test_task_cancel(capsys: pytest.CaptureFixture[str], data_dir: Path) -> None:
+    argv = ["task", "submit", HELLO, "--text", "x", "--backend", "fake"]
+    assert cli.main([*argv, "--fake", "triage=needs_info"]) == 0
+    [task] = _task_ids(capsys.readouterr().out)
+    assert cli.main(["task", "cancel", task]) == 0
+    assert cli.main(["task", "cancel", task]) == 1
+    assert "already cancelled" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize(
+    ("argv", "code", "message"),
+    [
+        (
+            ["task", "submit", HELLO, "--text", "x", "--backend", "fake", "--fake", "x=y"],
+            2,
+            "not a stage",
+        ),
+        (
+            ["task", "submit", HELLO, "--text", "x", "--backend", "fake", "--fake", "triage"],
+            2,
+            "expected STAGE=",
+        ),
+        (
+            ["task", "submit", HELLO, "--text", "x", "--backend", "fake", "--fake-cost", "-1"],
+            2,
+            "negative",
+        ),
+        (
+            ["task", "submit", "/nonexistent", "--text", "x", "--backend", "fake"],
+            2,
+            "invalid factory",
+        ),
+        (["task", "submit", HELLO, "--file", "/nonexistent", "--backend", "fake"], 2, "--file"),
+        (["task", "submit", HELLO, "--text", " ", "--backend", "fake"], 1, "empty"),
+        (["task", "show", "task-0000000000000000"], 2, "does not exist"),
+        (
+            ["task", "replay", "task-0000000000000000", HELLO, "--backend", "fake"],
+            2,
+            "does not exist",
+        ),
+        (["task", "run", "task-0000000000000000", HELLO, "--backend", "fake"], 1, "does not exist"),
+    ],
+)
+def test_task_errors(
+    capsys: pytest.CaptureFixture[str], data_dir: Path, argv: list[str], code: int, message: str
+) -> None:
+    assert cli.main(argv) == code
+    assert message in capsys.readouterr().err
+
+
+def test_task_backend_is_required(data_dir: Path) -> None:
+    with pytest.raises(SystemExit):
+        cli.main(["task", "submit", HELLO, "--text", "x"])
+
+
+def test_replay_of_an_active_task_is_refused(
+    capsys: pytest.CaptureFixture[str], data_dir: Path
+) -> None:
+    assert cli.main(["task", "submit", HELLO, "--text", "x", "--no-run", "--backend", "fake"]) == 0
+    [task] = _task_ids(capsys.readouterr().out)
+    assert cli.main(["task", "replay", task, HELLO, "--backend", "fake"]) == 2
+    assert "still active" in capsys.readouterr().err

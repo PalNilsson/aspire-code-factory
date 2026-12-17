@@ -216,6 +216,10 @@ class Store:
     def __exit__(self, *_: object) -> None:
         self.close()
 
+    def now(self) -> datetime:
+        """The store's clock, which also dates every event."""
+        return self._clock()
+
     def ping(self) -> bool:
         """Readiness: the database answers and has the expected schema."""
         try:

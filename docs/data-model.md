@@ -67,11 +67,32 @@ Code: `aspire_cf.store`. One SQLite database plus an artifact directory under
 Task states: `active`, `needs_human`, `done`, `cancelled`; `done` and
 `cancelled` are final and withdraw an open gate.
 
+## Intake
+
+Code: `aspire_cf.intake`. The intake record is the task's snapshot artifact
+(`intake.json`, kind `snapshot`), written in the same append as
+`task.created`:
+
+| Field | Content |
+|---|---|
+| `format` | `acf.intake/v0` |
+| `factory`, `fingerprint` | Factory id; SHA-256 over its `factory.yaml`, worker and prompt files |
+| `source` | Trigger kind, e.g. `cli` |
+| `labels`, `givenLabels` | Normalised labels (as in `task.created`); labels as given |
+| `request` | The request text (untrusted) |
+
+Labels are normalised to lower-case tokens: accents removed, other
+characters and spaces become `-`, at most 63 characters, duplicates and
+empty labels dropped (`Good First Issue` → `good-first-issue`). At most 32
+labels; the request must not be empty or larger than 1 MiB. Identical
+requests share one snapshot file. Repository SHAs and attachments come with
+the container runner.
+
 ## Event types
 
 | Type | Payload |
 |---|---|
-| `task.created` | factory, source, labels, snapshot (digest of the intake record) |
+| `task.created` | factory, source, labels, snapshot (digest of the intake record), the task it replays (if any) |
 | `task.routed` | target stage, index of the matched rule (null: default) |
 | `stage.entered` | stage |
 | `run.started` | run, stage, worker, model profile |

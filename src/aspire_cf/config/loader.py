@@ -10,6 +10,7 @@
 All problems are collected and reported together.
 """
 
+import hashlib
 from collections.abc import Collection, Mapping
 from dataclasses import dataclass, field
 from importlib.metadata import entry_points
@@ -60,6 +61,9 @@ class Factory:
     config: FactoryConfig
     workers: Mapping[str, Worker] = field(default_factory=dict[str, Worker])
     prompts: Mapping[str, str] = field(default_factory=dict[str, str])  # stage → prompt text
+    #: SHA-256 over the files the factory uses (factory.yaml, workers, prompts),
+    #: recorded in each task's snapshot so a replay can tell if the configuration changed.
+    fingerprint: str = ""
 
 
 def installed_packs() -> set[str]:
@@ -74,6 +78,15 @@ def _format(exc: ValidationError) -> list[str]:
         message = error["msg"].removeprefix("Value error, ")
         problems.append(f"{where}: {message}")
     return problems
+
+
+def fingerprint(files: Mapping[str, str]) -> str:
+    """A digest over relative paths and contents, independent of order."""
+    listing = "".join(
+        f"{hashlib.sha256(text.encode()).hexdigest()}  {name}\n"
+        for name, text in sorted(files.items())
+    )
+    return hashlib.sha256(listing.encode()).hexdigest()
 
 
 def _read_text(root: Path, relative: str) -> str:
@@ -93,6 +106,7 @@ def load_factory(root: Path, available_packs: Collection[str] | None = None) -> 
     """Load ``root``, or raise :class:`FactoryConfigError` listing every problem."""
     try:
         raw = read_yaml(root / FACTORY_FILE)
+        files = {FACTORY_FILE: (root / FACTORY_FILE).read_text(encoding="utf-8")}
     except FileNotFoundError:
         raise FactoryConfigError(root, [f"{FACTORY_FILE} not found"]) from None
     except YamlError as exc:
@@ -111,7 +125,9 @@ def load_factory(root: Path, available_packs: Collection[str] | None = None) -> 
     for name in sorted({s.worker for s in config.blueprint.stages.values()}):
         where = f"workers/{name}.md"
         try:
-            front, body = split_front_matter(_read_text(root, where))
+            text = _read_text(root, where)
+            files[where] = text
+            front, body = split_front_matter(text)
             workers[name] = Worker(name, WorkerSpec.model_validate(front), body.strip())
         except (ValueError, YamlError) as exc:
             detail = "; ".join(_format(exc)) if isinstance(exc, ValidationError) else str(exc)
@@ -120,10 +136,12 @@ def load_factory(root: Path, available_packs: Collection[str] | None = None) -> 
     prompts: dict[str, str] = {}
     for name, stage in config.blueprint.stages.items():
         try:
-            prompts[name] = _read_text(root, stage.prompt)
+            prompts[name] = files[stage.prompt] = _read_text(root, stage.prompt)
         except ValueError as exc:
             problems.append(f"blueprint.stages.{name}.prompt ({stage.prompt}): {exc}")
 
     if problems:
         raise FactoryConfigError(root, problems)
-    return Factory(root=root, config=config, workers=workers, prompts=prompts)
+    return Factory(
+        root=root, config=config, workers=workers, prompts=prompts, fingerprint=fingerprint(files)
+    )

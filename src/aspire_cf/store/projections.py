@@ -58,6 +58,8 @@ def apply(session: Session, event: Event) -> None:
 def _task_created(session: Session, event: Event, p: TaskCreated) -> None:
     if session.get(TaskRow, event.task) is not None:
         raise ProjectionError(f"task.created: task {event.task} already exists")
+    if p.replay_of is not None and session.get(TaskRow, p.replay_of) is None:
+        raise ProjectionError(f"task.created: replayed task {p.replay_of} does not exist")
     session.add(
         TaskRow(
             id=event.task,
