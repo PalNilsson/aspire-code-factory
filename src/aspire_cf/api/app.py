@@ -1,7 +1,7 @@
 """Application factory for the factory API."""
 
 import logging
-from collections.abc import AsyncIterator
+from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 
 from fastapi import APIRouter, Depends, FastAPI
@@ -27,7 +27,7 @@ def create_app(settings: Settings) -> FastAPI:
     started = False
 
     @asynccontextmanager
-    async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+    async def lifespan(_: FastAPI) -> AsyncGenerator[None]:
         nonlocal started
         started = True
         log.info("ready")

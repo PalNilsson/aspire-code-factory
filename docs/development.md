@@ -10,10 +10,21 @@
 | Colima, Docker CLI, Compose, Buildx | Images and Compose on the Mac (D27) |
 | git, openssl, curl | Build and smoke-test scripts |
 
+Install exactly the pinned uv (`required-version` in `pyproject.toml`); uv
+refuses to run otherwise. With the standalone installer, later changes are
+one `uv self update <version>`:
+
+```
+curl -LsSf https://astral.sh/uv/0.13.17/install.sh | sh
+```
+
+`pip install uv==<version>` in any virtual environment also works. uv
+manages the project's own `.venv`; no other virtual environment is needed.
+
 ## Check
 
 ```
-scripts/check.sh            # format, lint, mypy --strict, shellcheck, pytest
+scripts/check.sh            # format, lint, mypy and pyright (strict), shellcheck, pytest
 scripts/check.sh -k api     # extra arguments go to pytest
 ```
 

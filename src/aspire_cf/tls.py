@@ -29,7 +29,7 @@ def system_cafile() -> Path | None:
 
 
 def _certificates_in(directory: Path) -> list[str]:
-    found = []
+    found: list[str] = []
     for path in sorted(directory.iterdir()):
         if path.suffix not in CERT_SUFFIXES or not path.is_file():
             continue

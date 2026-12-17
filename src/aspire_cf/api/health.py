@@ -29,7 +29,7 @@ class Readiness:
         self._checks[name] = check
 
     def evaluate(self) -> dict[str, bool]:
-        results = {}
+        results: dict[str, bool] = {}
         for name, check in self._checks.items():
             try:
                 results[name] = bool(check())

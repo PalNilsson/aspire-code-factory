@@ -11,7 +11,7 @@ ENV PIP_NO_CACHE_DIR=1 \
     PIP_DISABLE_PIP_VERSION_CHECK=1 \
     PYTHONDONTWRITEBYTECODE=1
 
-RUN pip install uv==0.11.32
+RUN pip install uv==0.13.17
 
 WORKDIR /src
 COPY pyproject.toml uv.lock README.md LICENSE ./

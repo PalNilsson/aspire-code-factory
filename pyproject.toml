@@ -24,6 +24,7 @@ Repository = "https://github.com/PalNilsson/aspire-code-factory"
 dev = [
     "httpx2==2.18.1",
     "mypy==2.5.0",
+    "pyright==1.1.414",
     "pytest==9.2.0",
     "ruff==0.17.7",
     "shellcheck-py==0.12.0.1",
@@ -37,7 +38,7 @@ build-backend = "hatchling.build"
 packages = ["src/aspire_cf"]
 
 [tool.uv]
-required-version = "==0.11.32"
+required-version = "==0.13.17"
 
 [tool.pytest.ini_options]
 minversion = "9.0"
@@ -74,6 +75,15 @@ strict = true
 plugins = ["pydantic.mypy"]
 files = ["src", "tests"]
 warn_unreachable = true
+
+[tool.pyright]
+# Resolve imports from the project environment (`uv sync` creates .venv), also
+# when pyright runs from its own environment, e.g. a pre-commit hook.
+venvPath = "."
+venv = ".venv"
+pythonVersion = "3.12"
+include = ["src", "tests"]
+typeCheckingMode = "strict"
 
 [tool.pydantic-mypy]
 init_forbid_extra = true
