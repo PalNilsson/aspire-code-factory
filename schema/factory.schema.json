@@ -1,0 +1,499 @@
+{
+  "$defs": {
+    "Blueprint": {
+      "additionalProperties": false,
+      "properties": {
+        "stages": {
+          "minProperties": 1,
+          "patternProperties": {
+            "^[a-z][a-z0-9_-]*$": {
+              "$ref": "#/$defs/Stage"
+            }
+          },
+          "propertyNames": {
+            "maxLength": 63
+          },
+          "title": "Stages",
+          "type": "object"
+        },
+        "start": {
+          "maxLength": 63,
+          "pattern": "^[a-z][a-z0-9_-]*$",
+          "title": "Start",
+          "type": "string"
+        }
+      },
+      "required": [
+        "start",
+        "stages"
+      ],
+      "title": "Blueprint",
+      "type": "object"
+    },
+    "Budget": {
+      "additionalProperties": false,
+      "properties": {
+        "maxCostUsd": {
+          "minimum": 0,
+          "title": "Maxcostusd",
+          "type": "number"
+        },
+        "maxWallMinutes": {
+          "minimum": 1,
+          "title": "Maxwallminutes",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "maxCostUsd",
+        "maxWallMinutes"
+      ],
+      "title": "Budget",
+      "type": "object"
+    },
+    "Defaults": {
+      "additionalProperties": false,
+      "properties": {
+        "budget": {
+          "$ref": "#/$defs/Budget"
+        },
+        "limits": {
+          "$ref": "#/$defs/Limits",
+          "default": {
+            "maxRunsPerStage": 3
+          }
+        }
+      },
+      "required": [
+        "budget"
+      ],
+      "title": "Defaults",
+      "type": "object"
+    },
+    "Independence": {
+      "additionalProperties": false,
+      "properties": {
+        "differentFamilyFrom": {
+          "items": {
+            "maxLength": 63,
+            "pattern": "^[a-z][a-z0-9_-]*$",
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Differentfamilyfrom",
+          "type": "array"
+        }
+      },
+      "required": [
+        "differentFamilyFrom"
+      ],
+      "title": "Independence",
+      "type": "object"
+    },
+    "Limits": {
+      "additionalProperties": false,
+      "properties": {
+        "maxRunsPerStage": {
+          "default": 3,
+          "description": "Default for how often one stage may run in a task",
+          "minimum": 1,
+          "title": "Maxrunsperstage",
+          "type": "integer"
+        }
+      },
+      "title": "Limits",
+      "type": "object"
+    },
+    "ModelProfile": {
+      "additionalProperties": false,
+      "properties": {
+        "dataPolicy": {
+          "description": "What the redaction filter removes (docs/data-protection.md)",
+          "enum": [
+            "internal",
+            "external"
+          ],
+          "title": "Datapolicy",
+          "type": "string"
+        },
+        "endpoint": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Endpoint"
+        },
+        "fallback": {
+          "anyOf": [
+            {
+              "maxLength": 63,
+              "pattern": "^[a-z][a-z0-9_-]*$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Profile used when this one fails",
+          "title": "Fallback"
+        },
+        "family": {
+          "description": "Model family, for reviewer independence",
+          "maxLength": 63,
+          "pattern": "^[a-z][a-z0-9_-]*$",
+          "title": "Family",
+          "type": "string"
+        },
+        "model": {
+          "minLength": 1,
+          "title": "Model",
+          "type": "string"
+        },
+        "provider": {
+          "enum": [
+            "anthropic",
+            "openai-compatible"
+          ],
+          "title": "Provider",
+          "type": "string"
+        }
+      },
+      "required": [
+        "provider",
+        "model",
+        "family",
+        "dataPolicy"
+      ],
+      "title": "ModelProfile",
+      "type": "object"
+    },
+    "Models": {
+      "additionalProperties": false,
+      "properties": {
+        "profiles": {
+          "minProperties": 1,
+          "patternProperties": {
+            "^[a-z][a-z0-9_-]*$": {
+              "$ref": "#/$defs/ModelProfile"
+            }
+          },
+          "propertyNames": {
+            "maxLength": 63
+          },
+          "title": "Profiles",
+          "type": "object"
+        }
+      },
+      "required": [
+        "profiles"
+      ],
+      "title": "Models",
+      "type": "object"
+    },
+    "Repository": {
+      "additionalProperties": false,
+      "properties": {
+        "access": {
+          "default": "read",
+          "enum": [
+            "read",
+            "branch-push"
+          ],
+          "title": "Access",
+          "type": "string"
+        },
+        "id": {
+          "maxLength": 63,
+          "pattern": "^[a-z][a-z0-9_-]*$",
+          "title": "Id",
+          "type": "string"
+        },
+        "url": {
+          "title": "Url",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "url"
+      ],
+      "title": "Repository",
+      "type": "object"
+    },
+    "Router": {
+      "additionalProperties": false,
+      "properties": {
+        "default": {
+          "description": "Stage for tasks no rule matches",
+          "maxLength": 63,
+          "pattern": "^[a-z][a-z0-9_-]*$",
+          "title": "Default",
+          "type": "string"
+        },
+        "rules": {
+          "items": {
+            "$ref": "#/$defs/RouterRule"
+          },
+          "title": "Rules",
+          "type": "array"
+        }
+      },
+      "required": [
+        "default"
+      ],
+      "title": "Router",
+      "type": "object"
+    },
+    "RouterMatch": {
+      "additionalProperties": false,
+      "properties": {
+        "labels": {
+          "description": "All must be present",
+          "items": {
+            "pattern": "^[a-z0-9][a-z0-9._:/-]{0,62}$",
+            "type": "string"
+          },
+          "title": "Labels",
+          "type": "array"
+        },
+        "source": {
+          "anyOf": [
+            {
+              "maxLength": 63,
+              "pattern": "^[a-z][a-z0-9_-]*$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Source"
+        }
+      },
+      "title": "RouterMatch",
+      "type": "object"
+    },
+    "RouterRule": {
+      "additionalProperties": false,
+      "properties": {
+        "match": {
+          "$ref": "#/$defs/RouterMatch"
+        },
+        "to": {
+          "maxLength": 63,
+          "pattern": "^[a-z][a-z0-9_-]*$",
+          "title": "To",
+          "type": "string"
+        }
+      },
+      "required": [
+        "match",
+        "to"
+      ],
+      "title": "RouterRule",
+      "type": "object"
+    },
+    "Stage": {
+      "additionalProperties": false,
+      "properties": {
+        "deliverable": {
+          "anyOf": [
+            {
+              "items": {
+                "enum": [
+                  "report",
+                  "pull-request"
+                ],
+                "type": "string"
+              },
+              "minItems": 1,
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Deliverable"
+        },
+        "gate": {
+          "anyOf": [
+            {
+              "const": "human-approval",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Gate"
+        },
+        "independence": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Independence"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "maxRuns": {
+          "anyOf": [
+            {
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Overrides the default limit",
+          "title": "Maxruns"
+        },
+        "model": {
+          "description": "A profile in models.profiles",
+          "maxLength": 63,
+          "pattern": "^[a-z][a-z0-9_-]*$",
+          "title": "Model",
+          "type": "string"
+        },
+        "outcomes": {
+          "description": "Outcome \u2192 when to use it",
+          "minProperties": 1,
+          "patternProperties": {
+            "^[a-z][a-z0-9_]*$": {
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          "propertyNames": {
+            "maxLength": 63
+          },
+          "title": "Outcomes",
+          "type": "object"
+        },
+        "prompt": {
+          "title": "Prompt",
+          "type": "string"
+        },
+        "transitions": {
+          "patternProperties": {
+            "^[a-z][a-z0-9_]*$": {
+              "maxLength": 63,
+              "pattern": "^[a-z][a-z0-9_-]*$",
+              "type": "string"
+            }
+          },
+          "propertyNames": {
+            "maxLength": 63
+          },
+          "title": "Transitions",
+          "type": "object"
+        },
+        "worker": {
+          "description": "workers/<worker>.md",
+          "maxLength": 63,
+          "pattern": "^[a-z][a-z0-9_-]*$",
+          "title": "Worker",
+          "type": "string"
+        }
+      },
+      "required": [
+        "worker",
+        "model",
+        "prompt",
+        "outcomes",
+        "transitions"
+      ],
+      "title": "Stage",
+      "type": "object"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "A factory: one product's repositories, models, router and blueprint.",
+  "properties": {
+    "blueprint": {
+      "$ref": "#/$defs/Blueprint"
+    },
+    "defaults": {
+      "$ref": "#/$defs/Defaults"
+    },
+    "description": {
+      "anyOf": [
+        {
+          "minLength": 1,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Description"
+    },
+    "id": {
+      "maxLength": 63,
+      "pattern": "^[a-z][a-z0-9-]*$",
+      "title": "Id",
+      "type": "string"
+    },
+    "models": {
+      "$ref": "#/$defs/Models"
+    },
+    "packs": {
+      "items": {
+        "maxLength": 63,
+        "pattern": "^[a-z][a-z0-9_-]*$",
+        "type": "string"
+      },
+      "title": "Packs",
+      "type": "array"
+    },
+    "repositories": {
+      "items": {
+        "$ref": "#/$defs/Repository"
+      },
+      "minItems": 1,
+      "title": "Repositories",
+      "type": "array"
+    },
+    "router": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Router"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "schemaVersion": {
+      "const": "acf/v0",
+      "title": "Schemaversion",
+      "type": "string"
+    }
+  },
+  "required": [
+    "schemaVersion",
+    "id",
+    "repositories",
+    "models",
+    "defaults",
+    "blueprint"
+  ],
+  "title": "FactoryConfig",
+  "type": "object"
+}

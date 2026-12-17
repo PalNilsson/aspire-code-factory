@@ -1,0 +1,69 @@
+# yaml-language-server: $schema=../../schema/factory.schema.json
+#
+# Generic example factory: no packs, works on this repository, delivers
+# reports only. Phase 1 blueprint: route → triage → implement → deliver.
+# Validate with: uv run acf validate examples/hello
+schemaVersion: acf/v0
+id: hello
+description: Small, clear changes to the ASPIRE Code Factory repository itself.
+packs: []
+
+repositories:
+  - id: aspire-code-factory
+    url: https://github.com/PalNilsson/aspire-code-factory
+    access: read            # reports only; branch-push is needed for pull requests
+
+models:
+  profiles:
+    local:                  # adjust model to the name your local server uses
+      provider: openai-compatible
+      endpoint: http://localhost:11434/v1
+      model: nemotron-3-nano
+      family: nvidia
+      dataPolicy: internal
+    claude:
+      provider: anthropic
+      model: claude-sonnet-5-5
+      family: anthropic
+      dataPolicy: external
+
+defaults:
+  budget: { maxCostUsd: 2, maxWallMinutes: 30 }
+  limits: { maxRunsPerStage: 3 }
+
+router:
+  rules:
+    - match: { labels: [trivial] }
+      to: implement
+  default: triage
+
+blueprint:
+  start: route
+  stages:
+    triage:
+      worker: builder
+      model: local
+      prompt: stages/triage.md
+      outcomes:
+        implement: The change is small and clear.
+        needs_info: More input is needed from the requester.
+        not_actionable: Duplicate, already done or out of scope.
+      transitions: { implement: implement, needs_info: needs_human, not_actionable: done }
+
+    implement:
+      worker: builder
+      model: claude
+      prompt: stages/implement.md
+      outcomes:
+        ready: The change is made, and static checks and tests pass.
+        blocked: The change cannot be completed without help.
+      transitions: { ready: deliver, blocked: needs_human }
+
+    deliver:
+      worker: reporter
+      model: local
+      prompt: stages/deliver.md
+      deliverable: [report]
+      outcomes:
+        delivered: The report is written.
+      transitions: { delivered: done }

@@ -1,0 +1,7 @@
+# flake8 does not read pyproject.toml. Keep in step with [tool.ruff]
+# (ruff is the linter in scripts/check.sh; flake8 runs in pre-commit).
+[flake8]
+max-line-length = 100
+# Conflicts with the ruff (Black-style) formatter.
+extend-ignore = E203, E701, E704
+exclude = .git,.venv,__pycache__,build,dist
