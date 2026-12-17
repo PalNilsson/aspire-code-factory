@@ -81,8 +81,9 @@ Compared with the generic factory loop this project started from, ASPIRE adds
 the deterministic router, the validate stage and the report as an
 alternative to a pull request, and requires an independent reviewer.
 
-**Status:** Phase 1 — walking skeleton. Step 1 done: project scaffolding,
-API probes, images and CI. See [roadmap](docs/roadmap.md) and
+**Status:** Phase 1 — walking skeleton. Done: project scaffolding, API
+probes, images and CI; the `factory.yaml` schema and the `examples/hello`
+factory; the event store with projections and artifacts. See [roadmap](docs/roadmap.md) and
 [development](docs/development.md).
 
 ## Documentation

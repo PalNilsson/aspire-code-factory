@@ -10,6 +10,7 @@ from aspire_cf import buildinfo
 from aspire_cf.api import health
 from aspire_cf.api.auth import require_token
 from aspire_cf.settings import Settings
+from aspire_cf.store import Store
 
 log = logging.getLogger(__name__)
 
@@ -23,17 +24,32 @@ def version() -> dict[str, str]:
 
 
 def create_app(settings: Settings) -> FastAPI:
-    """Build the API. ``settings`` must already be valid, so a token is always set."""
+    """Build the API. ``settings`` must already be valid, so a token is always set.
+
+    The store is opened at start-up; if it cannot be opened, the service does
+    not start.
+    """
     started = False
 
     @asynccontextmanager
-    async def lifespan(_: FastAPI) -> AsyncGenerator[None]:
+    async def lifespan(instance: FastAPI) -> AsyncGenerator[None]:
         nonlocal started
+        store = Store.open(settings.data_dir)
+        instance.state.store = store
+        log.info("store opened in %s", settings.data_dir)
         started = True
         log.info("ready")
-        yield
-        started = False
-        log.info("stopped")
+        try:
+            yield
+        finally:
+            started = False
+            instance.state.store = None
+            store.close()
+            log.info("stopped")
+
+    def database_ready() -> bool:
+        store: Store | None = app.state.store
+        return store is not None and store.ping()
 
     app = FastAPI(
         title="ASPIRE Code Factory",
@@ -45,8 +61,10 @@ def create_app(settings: Settings) -> FastAPI:
         redoc_url=None,
     )
     app.state.settings = settings
+    app.state.store = None
     app.state.readiness = health.Readiness()
     app.state.readiness.register("startup", lambda: started)
+    app.state.readiness.register("database", database_ready)
 
     app.include_router(health.router)
     app.include_router(v1)

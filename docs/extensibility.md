@@ -23,7 +23,8 @@ The core knows nothing about PanDA. Everything domain-specific comes from
 | Redaction rules | Identifiers and secret formats to filter | Grid DNs, PanDA usernames, proxies |
 | Skills, prompts, renderers | Knowledge and output formats | — |
 
-Code-based extensions register through Python entry points. A factory enables
+Code-based extensions register through Python entry points (packs in the
+group `aspire_cf.packs`; `acf validate` refuses packs that are not installed). A factory enables
 packs by name (`packs: [panda]`) and refers to their parts by name (for
 example `executor: panda.test-job`).
 

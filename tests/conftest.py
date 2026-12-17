@@ -30,7 +30,9 @@ def env(token_file: Path) -> dict[str, str]:
 
 @pytest.fixture
 def settings(env: dict[str, str], tmp_path: Path) -> Settings:
-    return Settings.from_env({**env, "ACF_RUNTIME_DIR": str(tmp_path / "run")})
+    return Settings.from_env(
+        {**env, "ACF_RUNTIME_DIR": str(tmp_path / "run"), "ACF_DATA_DIR": str(tmp_path / "data")}
+    )
 
 
 @pytest.fixture

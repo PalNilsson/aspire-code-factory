@@ -8,5 +8,8 @@ __pycache__/
 dist/
 build/
 
+# Local task store (ACF_DATA_DIR defaults to ./data)
+/data/
+
 # Local secrets for development (see docs/development.md); never commit
 .secrets/

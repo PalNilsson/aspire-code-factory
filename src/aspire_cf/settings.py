@@ -22,8 +22,17 @@ MIN_TOKEN_LENGTH = 32
 LogLevel = Literal["debug", "info", "warning", "error"]
 
 
+DEFAULT_DATA_DIR = Path("data")
+
+
 class ConfigurationError(RuntimeError):
     """The environment does not describe a valid configuration."""
+
+
+def data_dir_from_env(environ: Mapping[str, str] | None = None) -> Path:
+    """ACF_DATA_DIR alone, for commands that need the store but not the API token."""
+    env = os.environ if environ is None else environ
+    return Path(env.get(ENV_PREFIX + "DATA_DIR") or DEFAULT_DATA_DIR)
 
 
 class Settings(BaseModel):
@@ -37,6 +46,10 @@ class Settings(BaseModel):
     runtime_dir: Path = Field(
         default=Path(tempfile.gettempdir()) / "aspire-cf",
         description="Writable scratch directory, e.g. for the CA bundle (ACF_RUNTIME_DIR)",
+    )
+    data_dir: Path = Field(
+        default=DEFAULT_DATA_DIR,
+        description="Database and artifacts; a volume in containers (ACF_DATA_DIR)",
     )
     extra_ca_dirs: tuple[Path, ...] = Field(
         default=(),
@@ -56,7 +69,7 @@ class Settings(BaseModel):
         """Build settings from the environment, or raise :class:`ConfigurationError`."""
         env = os.environ if environ is None else environ
         values: dict[str, object] = {}
-        for name in ("host", "port", "log_level", "runtime_dir"):
+        for name in ("host", "port", "log_level", "runtime_dir", "data_dir"):
             raw = env.get(ENV_PREFIX + name.upper())
             if raw:
                 values[name] = raw

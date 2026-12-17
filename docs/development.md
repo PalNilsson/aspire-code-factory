@@ -84,11 +84,23 @@ the package public once, so the cluster pulls it without credentials.
 | `ACF_PORT` | `8080` | Listen port |
 | `ACF_LOG_LEVEL` | `info` | `debug`, `info`, `warning`, `error` |
 | `ACF_RUNTIME_DIR` | `<tmp>/aspire-cf` | Writable scratch, e.g. the CA bundle |
+| `ACF_DATA_DIR` | `./data` (`/data` in the image) | Task store: database and artifacts |
 | `ACF_EXTRA_CA_DIRS` | empty | `:`-separated CA directories added to the bundle |
 
 Secrets are read only from `<NAME>_FILE`; if `<NAME>` itself is set, the
 service refuses to start. `/healthz` and `/readyz` are the only routes without
-authentication.
+authentication. The service also refuses to start if the store cannot be
+opened; `/readyz` includes a database check.
+
+## Task store
+
+```
+uv run acf store events [--task <id>] [--after <seq>]   # the log as JSON lines
+uv run acf store rebuild                                 # projections from the log
+```
+
+Both use `ACF_DATA_DIR` and need no API token. See
+[data model](data-model.md).
 
 ## Dependencies
 

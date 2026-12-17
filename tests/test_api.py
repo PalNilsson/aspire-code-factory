@@ -4,6 +4,7 @@ from fastapi.testclient import TestClient
 from aspire_cf import __version__
 from aspire_cf.api import create_app
 from aspire_cf.settings import Settings
+from aspire_cf.store import Store, StoreError
 
 
 def test_healthz_needs_no_auth(client: TestClient) -> None:
@@ -15,14 +16,14 @@ def test_healthz_needs_no_auth(client: TestClient) -> None:
 def test_readyz_ready_after_startup(client: TestClient) -> None:
     r = client.get("/readyz")
     assert r.status_code == 200
-    assert r.json() == {"status": "ready", "checks": {"startup": "ok"}}
+    assert r.json() == {"status": "ready", "checks": {"startup": "ok", "database": "ok"}}
 
 
 def test_readyz_not_ready_before_startup(settings: Settings) -> None:
     c = TestClient(create_app(settings))  # no context manager: lifespan has not run
     r = c.get("/readyz")
     assert r.status_code == 503
-    assert r.json()["checks"] == {"startup": "failed"}
+    assert r.json()["checks"] == {"startup": "failed", "database": "failed"}
 
 
 def test_readyz_reports_failing_and_raising_checks(settings: Settings) -> None:
@@ -36,7 +37,12 @@ def test_readyz_reports_failing_and_raising_checks(settings: Settings) -> None:
     with TestClient(app) as c:
         r = c.get("/readyz")
     assert r.status_code == 503
-    assert r.json()["checks"] == {"startup": "ok", "db": "failed", "cache": "failed"}
+    assert r.json()["checks"] == {
+        "startup": "ok",
+        "database": "ok",
+        "db": "failed",
+        "cache": "failed",
+    }
     assert "db down" not in r.text
 
 
@@ -77,3 +83,30 @@ def test_version_reports_build_commit(
 @pytest.mark.parametrize("path", ["/docs", "/redoc", "/openapi.json"])
 def test_no_unauthenticated_schema_or_docs(client: TestClient, path: str) -> None:
     assert client.get(path).status_code == 404
+
+
+def test_store_opened_at_startup_and_closed_after(settings: Settings) -> None:
+    app = create_app(settings)
+    with TestClient(app):
+        assert app.state.store is not None
+        assert (settings.data_dir / "factory.db").is_file()
+    assert app.state.store is None
+
+
+def test_readyz_fails_when_database_breaks(settings: Settings) -> None:
+    app = create_app(settings)
+    with TestClient(app) as c:
+        store: Store = app.state.store
+        store.close()
+        (settings.data_dir / "factory.db").unlink()
+        (settings.data_dir / "factory.db").write_bytes(b"not a database")
+        r = c.get("/readyz")
+    assert r.status_code == 503
+    assert r.json()["checks"]["database"] == "failed"
+
+
+def test_app_does_not_start_without_a_usable_store(settings: Settings) -> None:
+    settings.data_dir.parent.mkdir(parents=True, exist_ok=True)
+    settings.data_dir.write_text("a file, not a directory", encoding="utf-8")
+    with pytest.raises(StoreError), TestClient(create_app(settings)):
+        pass

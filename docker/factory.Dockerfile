@@ -57,6 +57,7 @@ ENV PATH=/opt/venv/bin:${PATH} \
     ACF_HOST=0.0.0.0 \
     ACF_PORT=8080 \
     ACF_RUNTIME_DIR=/tmp/aspire-cf \
+    ACF_DATA_DIR=/data \
     ACF_BUILD_COMMIT=${ACF_COMMIT}
 
 LABEL org.opencontainers.image.title="aspire-factory" \
