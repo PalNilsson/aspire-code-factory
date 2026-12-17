@@ -29,7 +29,7 @@ repos:
         entry: pyright
         language: node
         additional_dependencies:
-          - pyright@1.1.408
+          - pyright@1.1.414
         # pyright reads pyrightconfig.json and checks the whole project.
         # pass_filenames must be false — per-file mode misses cross-file errors.
         pass_filenames: false
