@@ -6,8 +6,8 @@
 
 | Phase | Scope | Exit criterion |
 |---|---|---|
-| 0 | Design documents | Open questions 1–3 answered |
-| 1 | CLI intake, router, triage → implement → deliver; generic example factory; SQLite event log; local open-weight models | A trivial task completes and can be replayed, with no packs installed |
+| 0 | Design documents; harness bake-off; cluster questions sent | Harness chosen; open questions 2–3 answered |
+| 1 | CLI intake, router, triage → implement → deliver; generic example factory; SQLite event log; all in containers (Docker Compose); local Nemotron and Anthropic models; redaction filter | A trivial task completes and can be replayed, with no packs installed; planted secrets never reach a model; images pass the secret check |
 | 2 | Spec gate, independent reviewer, limits, budgets | Ambiguous task stops at the gate; bad diff is bounced, then escalated |
 | 3 | API, dashboard, MCP server | Spec approved from the dashboard; AskPanDA reads task status |
 | 4 | PanDA pack (Bamboo), pilot example factory, GitHub trigger | Known historical pilot bugs fixed on the fork with evidence; core tests still pass without the pack |

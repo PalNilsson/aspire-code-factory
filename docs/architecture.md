@@ -37,15 +37,18 @@ repository, behind a human gate.
 |---|---|---|---|
 | Development | Paul's Mac | SQLite | Local containers |
 | Testing | aipanda033 | SQLite or server DB | Local containers |
-| Production | PanDA Kubernetes | To be decided | Kubernetes Jobs |
+| Production | PanDA Kubernetes at CERN | To be decided | Kubernetes Jobs |
 
-Images are multi-arch (arm64 and amd64). Human sign-in (OIDC) is added at the
-Kubernetes stage.
+All stages use the same container images; see [containers](containers.md).
+Human sign-in (OIDC) is added at the Kubernetes stage.
 
 ## Security
 
 - Trigger content, logs and evidence from packs are untrusted data.
-- Sandboxes hold no production credentials. Each worker declares its secrets
+- Every model call passes the redaction filter: no secrets to any model, no
+  user identifiers to commercial APIs. See [data protection](data-protection.md).
+- Sandboxes hold no production credentials. Secrets are mounted as files,
+  never environment variables. Each worker declares its secrets
   and network egress allowlist; the runner enforces them.
 - Pack tools (such as Bamboo) are read-only endpoints on a worker's
   allowlist.

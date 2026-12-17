@@ -93,7 +93,10 @@ alternative to a pull request, and requires an independent reviewer.
 | [Stages](docs/stages.md) | What each stage must produce |
 | [Agents](docs/agents.md) | Current agents and possible future ones |
 | [Configuration](docs/configuration.md) | The `factory.yaml` format |
-| [Models](docs/models.md) | Model choice, hosting and cost |
+| [Models](docs/models.md) | Providers, local models, cost |
+| [Frameworks](docs/frameworks.md) | What we reuse, and why we build the rest |
+| [Containers](docs/containers.md) | Images and container rules |
+| [Data protection](docs/data-protection.md) | What may reach a model, and the redaction filter |
 | [Data model](docs/data-model.md) | Tasks, runs, events, conversations |
 | [Interfaces](docs/interfaces.md) | Runner, agent backends, API, MCP tools |
 | [Extensibility](docs/extensibility.md) | Packs, factories and extension points |
@@ -116,6 +119,8 @@ alternative to a pull request, and requires an independent reviewer.
 ## Principles
 
 - The core is product-agnostic; domain support comes from optional packs.
+- Runs on open-weight and commercial models, in containers everywhere.
+- Reuse open-source frameworks; build only the orchestration layer.
 - Orchestration is deterministic code; agents do the work.
 - One append-only event log feeds the dashboard, audit, scoring and replay.
 - Configuration is code, changed through reviewed pull requests.

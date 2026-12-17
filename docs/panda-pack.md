@@ -11,6 +11,7 @@ Harvester, clients).
 | AskPanDA mode | Chat mode | AskPanDA in the chat UI |
 | Bamboo | Evidence provider and tool | Job-failure evidence for triage |
 | Test jobs | External executor | Run a change on a PanDA test queue |
+| PanDA redaction rules | Redaction rules | Grid DNs, usernames, proxies and tokens ([data protection](data-protection.md)) |
 
 ## Bamboo evidence
 
@@ -18,7 +19,17 @@ Replaces a dedicated log-analysis agent. Requirements:
 
 - Snapshot Bamboo responses, so replays see the same evidence.
 - Record the software version the failed job ran, so agents read that code.
-- Treat log content as untrusted.
+- Treat log content as untrusted; it passes the redaction filter before any
+  model sees it.
+
+## Talking to BigPanDA
+
+- Send the token only over https to the exact host; never follow redirects
+  with it. BigPanDA expects `Authorization: Token …`.
+- Detect the HTML login page BigPanDA returns with HTTP 200 to
+  unauthenticated requests; never parse or cache it.
+- Stop after repeated 401/403 responses instead of retrying, and never
+  delete data after a failed fetch.
 - Reuse a diagnosis already attached by AskPanDA; call Bamboo only for gaps.
 
 ## Test-job executor

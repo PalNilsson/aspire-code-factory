@@ -20,6 +20,7 @@ The core knows nothing about PanDA. Everything domain-specific comes from
 | Tool | An MCP server workers may call | Bamboo (read-only) |
 | External executor | Submit → wait → collect in a real environment | PanDA test jobs |
 | Chat mode | A profile for the chat UI | AskPanDA mode |
+| Redaction rules | Identifiers and secret formats to filter | Grid DNs, PanDA usernames, proxies |
 | Skills, prompts, renderers | Knowledge and output formats | — |
 
 Code-based extensions register through Python entry points. A factory enables

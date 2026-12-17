@@ -18,6 +18,8 @@ examples/pilot/
 - Transitions are keyed on each stage's declared outcomes.
 - Models are referenced through named profiles, so benchmarks can swap them.
 - Budgets and loop limits are explicit.
+- Each model profile has a `dataPolicy` that decides what the redaction
+  filter removes ([data protection](data-protection.md)).
 - Workers declare their secrets (by name) and network allowlist.
 - Packs are enabled by name; their parts are referenced by name (see
   [extensibility](extensibility.md)).
@@ -35,10 +37,11 @@ repositories:
 models:
   profiles:
     local:    { provider: openai-compatible, endpoint: http://localhost:11434/v1,
-                model: <open-weight-model>, family: <family> }
-    builder:  { provider: anthropic, model: claude-sonnet-5-5, family: anthropic }
-    reviewer: { provider: openai-compatible, endpoint: <lab-endpoint>,
-                model: <open-weight-model>, family: <family> }
+                model: <open-weight-model>, family: <family>, dataPolicy: internal }
+    builder:  { provider: anthropic, model: claude-sonnet-5-5, family: anthropic,
+                dataPolicy: external }
+    reviewer: { provider: openai-compatible, endpoint: <cern-ai-gateway>,
+                model: <open-weight-model>, family: <family>, dataPolicy: internal }
 defaults:
   budget: { maxCostUsd: 10, maxWallMinutes: 90 }
   limits: { maxReviewRounds: 3, maxSpecRounds: 3 }
