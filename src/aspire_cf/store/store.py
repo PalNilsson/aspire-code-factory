@@ -20,7 +20,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, Self
 
-from pydantic import TypeAdapter, ValidationError
+from pydantic import BaseModel, ValidationError
 from sqlalchemy import Connection, Engine, create_engine, event, insert, inspect, select, text
 from sqlalchemy.orm import Session
 
@@ -55,10 +55,15 @@ DB_FILE = "factory.db"
 ARTIFACTS_DIR = "artifacts"
 _WRITE = "acf_write"
 
-_task_id = TypeAdapter[str](TaskId)
-_actor = TypeAdapter[str](Actor)
-_file_name = TypeAdapter[str](FileName)
-_media_type = TypeAdapter[str](MediaType)
+
+class _Envelope(BaseModel):
+    task: TaskId
+    actor: Actor
+
+
+class _ArtifactMeta(BaseModel):
+    name: FileName
+    media_type: MediaType
 
 
 class StoreError(RuntimeError):
@@ -156,18 +161,18 @@ def _make_engine(path: Path) -> Engine:
         connect_args={"check_same_thread": False, "timeout": 30},
     )
 
-    @event.listens_for(engine, "connect")
     def _on_connect(dbapi_connection: sqlite3.Connection, _: object) -> None:
         # Let SQLAlchemy's "begin" event issue BEGIN, so writers can ask for IMMEDIATE.
         dbapi_connection.isolation_level = None
         for pragma in ("journal_mode=WAL", "synchronous=NORMAL", "foreign_keys=ON"):
             dbapi_connection.execute(f"PRAGMA {pragma}")
 
-    @event.listens_for(engine, "begin")
     def _on_begin(connection: Connection) -> None:
         write = connection.get_execution_options().get(_WRITE, False)
         connection.exec_driver_sql("BEGIN IMMEDIATE" if write else "BEGIN")
 
+    event.listen(engine, "connect", _on_connect)
+    event.listen(engine, "begin", _on_begin)
     return engine
 
 
@@ -252,8 +257,7 @@ class Store:
 
     def _check(self, task: str, actor: str, payload: Payload) -> Payload:
         try:
-            _task_id.validate_python(task)
-            _actor.validate_python(actor)
+            _Envelope(task=task, actor=actor)
             if PAYLOAD_TYPES.get(payload.type) is not type(payload):
                 raise StoreError(f"unregistered payload type {type(payload).__name__}")
             # Validate again: model_construct() skips validation.
@@ -293,8 +297,7 @@ class Store:
     ) -> str:
         """Store content and record it for a task; returns the digest."""
         try:
-            _file_name.validate_python(name)
-            _media_type.validate_python(media_type)
+            _ArtifactMeta(name=name, media_type=media_type)
         except ValidationError as exc:
             raise StoreError(f"invalid artifact metadata: {exc}") from None
         digest = self.artifacts.put(data)
