@@ -16,6 +16,7 @@ from aspire_cf.store import (
     GateDecided,
     GateOpened,
     LimitExceeded,
+    RedactionApplied,
     RunFinished,
     RunStarted,
     StageEntered,
@@ -75,6 +76,12 @@ def timeline(events: Iterable[Event], *, ids: bool = False) -> list[str]:
                 text = f"state     {p.state} ({p.reason})"
             case DeliverableCreated():
                 text = f"deliver   {p.kind}  {_short(p.artifact) if p.artifact else p.url}"
+            case RedactionApplied():
+                run_id = p.run or ""
+                counts = ", ".join(f"{name} {n}" for name, n in sorted(p.counts.items()))
+                text = f"redact    {p.target} ({p.policy})  {counts or 'nothing found'}"
+                if p.withheld:
+                    text += f"  withheld {p.withheld}"
             case GateOpened():
                 text = f"gate      {p.stage} {p.kind} opened"
             case GateDecided():

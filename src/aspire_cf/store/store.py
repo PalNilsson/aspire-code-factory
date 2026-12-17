@@ -11,6 +11,7 @@ Layout of the data directory::
     <data>/artifacts/        content-addressed files (see artifacts.py)
 """
 
+import hashlib
 import sqlite3
 import uuid
 from collections.abc import Callable, Generator, Iterator, Sequence
@@ -21,7 +22,17 @@ from pathlib import Path
 from typing import Any, Self
 
 from pydantic import BaseModel, ValidationError
-from sqlalchemy import Connection, Engine, create_engine, event, insert, inspect, select, text
+from sqlalchemy import (
+    Connection,
+    Engine,
+    create_engine,
+    event,
+    func,
+    insert,
+    inspect,
+    select,
+    text,
+)
 from sqlalchemy.orm import Session
 
 from aspire_cf.store import projections
@@ -46,6 +57,7 @@ from aspire_cf.store.tables import (
     EventRow,
     GateRow,
     Meta,
+    PlaceholderRow,
     RunRow,
     TaskArtifactRow,
     TaskRow,
@@ -313,6 +325,36 @@ class Store:
             ),
         )
         return digest
+
+    def placeholders(
+        self, task: str, items: Sequence[tuple[str, str]]
+    ) -> dict[tuple[str, str], str]:
+        """``<LABEL_n>`` for each (label, original value), numbered per task and label.
+
+        The same value always gets the same placeholder within a task, so
+        sandbox inputs and model calls agree. Only a digest of the value is
+        stored.
+        """
+        result: dict[tuple[str, str], str] = {}
+        with self._write() as session:
+            for label, value in items:
+                if (label, value) in result:
+                    continue
+                digest = hashlib.sha256(value.encode()).hexdigest()
+                row = session.get(PlaceholderRow, (task, label, digest))
+                if row is None:
+                    last = session.scalar(
+                        select(func.max(PlaceholderRow.number)).where(
+                            PlaceholderRow.task == task, PlaceholderRow.label == label
+                        )
+                    )
+                    row = PlaceholderRow(
+                        task=task, label=label, digest=digest, number=(last or 0) + 1
+                    )
+                    session.add(row)
+                    session.flush()
+                result[(label, value)] = f"<{label}_{row.number}>"
+        return result
 
     def rebuild_projections(self) -> int:
         """Drop the projections and replay the whole log; returns the number of events."""

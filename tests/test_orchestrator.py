@@ -627,6 +627,13 @@ def test_timeline_describes_every_event_type() -> None:
         "limit.exceeded": {"limit": "max_runs", "maximum": 2, "observed": 3},
         "task.state_changed": {"state": "done", "reason": "ok"},
         "deliverable.created": {"kind": "pull-request", "url": "https://example.org/pr/1"},
+        "redaction.applied": {
+            "run": run,
+            "target": "inputs",
+            "policy": "external",
+            "counts": {"id.email": 2, "secret.jwt": 1},
+            "withheld": 1,
+        },
     }
     assert set(samples) == set(PAYLOAD_TYPES)
     at = datetime(2026, 12, 17, tzinfo=UTC)
@@ -640,4 +647,7 @@ def test_timeline_describes_every_event_type() -> None:
     assert all(line.split("  ", 1)[1] not in PAYLOAD_TYPES for line in lines)
     assert "routed    → s (rule 1)" in lines[1]
     assert lines[4].endswith(f"run       s succeeded  outcome ok  [{run}]")
-    assert "deliver   pull-request  https://example.org/pr/1" in lines[-1]
+    assert "deliver   pull-request  https://example.org/pr/1" in lines[-2]
+    assert lines[-1].endswith(
+        f"redact    inputs (external)  id.email 2, secret.jwt 1  withheld 1  [{run}]"
+    )

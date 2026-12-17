@@ -7,8 +7,8 @@ limits, and no network. ``/inputs`` is mounted read-only. The runner never
 pulls images; build or pull them first. Containers are named
 ``acf-<run>`` and labelled with run and task.
 
-No network is stricter than D28 allows: inputs are not redacted until the
-redaction filter exists, and models are not reachable before the gateway.
+No network is stricter than D28 allows; it stays until the model gateway
+exists, which sandboxes will reach through a dedicated network.
 """
 
 import contextlib

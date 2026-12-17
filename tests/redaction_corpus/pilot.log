@@ -1,0 +1,14 @@
+2026-12-17 09:14:02,113 | INFO     | pilot version 3.10.4.7 (commit c767fb526c56e3f105fc0f0bacf519be8f45f5c2)
+2026-12-17 09:14:02,201 | INFO     | job 6789012345 on queue CERN-PTEST, user @@dn_slash@@
+2026-12-17 09:14:02,322 | INFO     | input dataset mc16_13TeV.410470.PhPy8EG_A14_ttbar_hdamp258p75_nonallhad.simul.HITS.e6337_s3126
+2026-12-17 09:14:02,354 | DEBUG    | environment: X509_USER_PROXY=/tmp/x509up_u12345 HOME=/home/@@username@@
+2026-12-17 09:14:02,355 | DEBUG    | environment: PANDA_AUTH_TOKEN=@@jwt@@
+2026-12-17 09:14:02,388 | DEBUG    | curl -sS -H "Authorization: Bearer @@opaque_token@@" https://pandaserver.cern.ch:25443/server/panda/getJob
+2026-12-17 09:14:03,001 | INFO     | stage-in from root://eosatlas.cern.ch//eos/atlas/atlasdatadisk/rucio/mc16_13TeV/ab/cd/HITS.17401217._000123.pool.root.1
+2026-12-17 09:14:03,410 | INFO     | checksum adler32 0a1b2c3d, file guid 6f0a6c3e-9b6d-4f8a-a1b2-3c4d5e6f7a8b
+2026-12-17 09:14:05,999 | WARNING  | retrying with credentials https://@@url_user@@:@@url_password@@@objectstore.example.org/bucket
+2026-12-17 09:14:06,010 | INFO     | notifying @@email@@ about job 6789012345
+2026-12-17 09:14:07,123 | INFO     | payload image sha256:d82f339b1658c0ff4ad7769abb8f5beaeb3b40a3ec49f882166c6543d188599e
+2026-12-17 09:14:08,000 | DEBUG    | unexpected blob in stdout: @@random_base64@@
+2026-12-17 09:14:09,321 | INFO     | AthenaMP_SimulationJobTransform_HITSMergeAndDigitization finished, max_tokens: 4096
+2026-12-17 09:14:09,400 | INFO     | token file: /tmp/x509up_u12345, proxy lifetime 95:59:58

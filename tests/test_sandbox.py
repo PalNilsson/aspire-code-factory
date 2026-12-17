@@ -25,7 +25,14 @@ from aspire_cf.runner import (
 from aspire_cf.runner import backend as backend_module
 from aspire_cf.runner import outputs as outputs_module
 from aspire_cf.sandbox import ENV_FAKE_STEP, SandboxTask
-from aspire_cf.store import Store, TaskView, new_run_id
+from aspire_cf.store import (
+    RedactionApplied,
+    RunStarted,
+    StageEntered,
+    Store,
+    TaskView,
+    new_run_id,
+)
 
 Git = Callable[..., str]
 
@@ -185,12 +192,22 @@ def test_fail_and_invalid_in_the_sandbox(store: Store, factory: Factory, tmp_pat
 
 
 def request_for(store: Store, factory: Factory, task: str, timeout: float) -> RunRequest:
+    """A triage run as the orchestrator would start it."""
     stage = factory.config.blueprint.stages["triage"]
+    run = new_run_id()
+    store.append_all(
+        task,
+        "orchestrator",
+        [
+            StageEntered(stage="triage"),
+            RunStarted(run=run, stage="triage", worker=stage.worker, model=stage.model),
+        ],
+    )
     view = store.task(task)
     assert view is not None
     return RunRequest(
         task=task,
-        run=new_run_id(),
+        run=run,
         stage="triage",
         attempt=1,
         spec=stage,
@@ -419,3 +436,96 @@ def test_discard_removes_a_lost_run(store: Store, factory: Factory, tmp_path: Pa
     backend.discard("run-00000000000000ff")
     assert runner.cleaned == ["run-00000000000000ff"]
     assert not lost.parent.exists()
+
+
+def test_task_file_from_a_newer_factory_is_still_read() -> None:
+    task: dict[str, Any] = {
+        "task": "task-0123456789abcdef",
+        "run": "run-0123456789abcdef",
+        "stage": "triage",
+        "attempt": 1,
+        "outcomes": {"done": "Done."},
+        "deliverable": [],
+        "worker": "w",
+        "backend": "coding-agent",
+        "model": {
+            "profile": "p",
+            "provider": "anthropic",
+            "model": "m",
+            "family": "f",
+            "dataPolicy": "external",
+            "addedLater": 1,
+        },
+        "timeoutSeconds": 60,
+        "snapshot": "a" * 64,
+        "somethingNew": {"x": 1},
+    }
+    assert SandboxTask.model_validate(task).stage == "triage"
+
+
+SECRET = "ghp_" + "Zx9" * 12
+REQUEST = f"Fix it. Contact jane.doe@example.org; token {SECRET}"
+
+
+def test_inputs_are_redacted_by_the_stage_data_policy(
+    store: Store, factory: Factory, tmp_path: Path
+) -> None:
+    seen: dict[str, str] = {}
+
+    def action(spec: SandboxSpec) -> int:
+        task = agent(spec)
+        seen[task["stage"]] = (spec.inputs / "request.md").read_text(encoding="utf-8")
+        seen[task["stage"] + "-artifacts"] = "".join(
+            (spec.inputs / a["file"]).read_text(encoding="utf-8") for a in task["artifacts"]
+        )
+        outcome = next(iter(task["outcomes"]))
+        result: dict[str, Any] = {"outcome": outcome, "summary": f"saw {SECRET}"}
+        if "report" in task["deliverable"]:
+            (spec.outputs / "artifacts" / "report.md").write_text("r", encoding="utf-8")
+            result["artifacts"] = [
+                {"path": "report.md", "kind": "report", "mediaType": "text/markdown"}
+            ]
+        (spec.outputs / "result.json").write_text(json.dumps(result), encoding="utf-8")
+        return 0
+
+    backend = sandbox_backend(store, factory, tmp_path, ScriptedRunner(action))
+    task = intake.submit(store, factory, REQUEST, pin=resolve_head)
+    view = Orchestrator(store, factory, backend).drive(task)
+    assert view.state == "done"
+    # triage uses the local (internal) model: secrets out, identifiers kept
+    assert seen["triage"] == "Fix it. Contact jane.doe@example.org; token <GITHUB_TOKEN_1>"
+    # implement uses Claude (external): identifiers out as well
+    assert seen["implement"] == "Fix it. Contact <EMAIL_1>; token <GITHUB_TOKEN_1>"
+    # earlier artifacts (triage's result.json repeats the secret) are redacted too
+    assert SECRET not in seen["implement-artifacts"]
+    assert "<GITHUB_TOKEN_1>" in seen["implement-artifacts"]
+    events = [e for e in store.events(task=task) if e.type == "redaction.applied"]
+    assert [(e.actor, e.payload.policy) for e in events] == [  # type: ignore[attr-defined]
+        ("runner", "internal"),
+        ("runner", "external"),
+        ("runner", "internal"),
+    ]
+    payloads = [e.payload for e in events]
+    assert isinstance(payloads[1], RedactionApplied)
+    assert payloads[1].counts == {"secret.github_token": 2, "id.email": 1}
+    assert SECRET not in json.dumps([p.model_dump() for p in payloads])
+
+
+def test_binary_artifacts_are_withheld(store: Store, factory: Factory, tmp_path: Path) -> None:
+    task = submit(store, factory)
+    store.add_artifact(
+        task, "cli", b"\x89PNG\r\n\x1a\n\x00", kind="other", name="plot.png", media_type="image/png"
+    )
+    store.add_artifact(task, "cli", b"notes", kind="note", name="n.txt", media_type="text/plain")
+    seen: list[dict[str, Any]] = []
+
+    def action(spec: SandboxSpec) -> int:
+        seen.append(agent(spec))
+        return 1
+
+    runner = ScriptedRunner(action)
+    sandbox_backend(store, factory, tmp_path, runner).run(request_for(store, factory, task, 5))
+    assert seen[0]["withheld"] == ["plot.png"]
+    assert [a["name"] for a in seen[0]["artifacts"]] == ["n.txt"]
+    [event] = [e for e in store.events(task=task) if e.type == "redaction.applied"]
+    assert event.payload.withheld == 1  # type: ignore[attr-defined]

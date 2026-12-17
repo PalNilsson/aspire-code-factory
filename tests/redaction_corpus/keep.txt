@@ -1,0 +1,19 @@
+c767fb526c56e3f105fc0f0bacf519be8f45f5c2
+9940b7874e25137d57177b9c0913281f01ab79ec
+d82f339b1658c0ff4ad7769abb8f5beaeb3b40a3ec49f882166c6543d188599e
+mc16_13TeV.410470.PhPy8EG_A14_ttbar_hdamp258p75_nonallhad.simul.HITS.e6337_s3126
+HITS.17401217._000123.pool.root.1
+6f0a6c3e-9b6d-4f8a-a1b2-3c4d5e6f7a8b
+/cvmfs/atlas.cern.ch/repo/sw/software/23.0/AthSimulation/23.0.19
+/run/secrets/aspire/api_token
+X509_USER_PROXY=/tmp/x509up_u12345
+token file: /tmp/x509up_u12345
+max_tokens: 4096
+https://pandaserver.cern.ch:25443/server/panda/getJob
+root://eosatlas.cern.ch//eos/atlas/atlasdatadisk/rucio/mc16_13TeV/ab/cd/HITS.17401217._000123.pool.root.1
+AthenaMP_SimulationJobTransform_HITSMergeAndDigitization
+test_payloads_hold_no_free_text_and_refuse_unconstrained_strings
+ghcr.io/palnilsson/aspire-factory:0.1.0.dev0-c200396a83c4
+github.com/PalNilsson/pilot3.git
+pilot version 3.10.4.7
+6789012345

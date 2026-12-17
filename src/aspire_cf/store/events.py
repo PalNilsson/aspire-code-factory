@@ -170,6 +170,24 @@ class LimitExceeded(Payload):
     observed: float = Field(ge=0, allow_inf_nan=False)
 
 
+RuleName = Annotated[
+    str, StringConstraints(pattern=r"^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)*$", max_length=64)
+]
+
+
+class RedactionApplied(Payload):
+    """What the redaction filter replaced: rule names and counts, never content."""
+
+    type: ClassVar[str] = "redaction.applied"
+    run: RunId | None = None
+    target: Literal["inputs", "model_call"]
+    policy: Literal["internal", "external"] = Field(description="The model's dataPolicy")
+    counts: dict[RuleName, Annotated[int, Field(ge=1)]] = Field(
+        default_factory=dict[str, int], max_length=64, description="Replacements per rule"
+    )
+    withheld: int = Field(default=0, ge=0, description="Items not passed on: not scannable")
+
+
 class TaskStateChanged(Payload):
     type: ClassVar[str] = "task.state_changed"
     state: TaskState
@@ -207,6 +225,7 @@ PAYLOAD_TYPES: dict[str, type[Payload]] = {
         LimitExceeded,
         TaskStateChanged,
         DeliverableCreated,
+        RedactionApplied,
     )
 }
 

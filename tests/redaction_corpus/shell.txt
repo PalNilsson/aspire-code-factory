@@ -1,0 +1,12 @@
+$ export ANTHROPIC_API_KEY=@@anthropic_key@@
+$ git clone https://@@url_user@@:@@github_token@@@github.com/PalNilsson/pilot3.git
+Cloning into 'pilot3'...
+$ cd /Users/@@username@@/Development/pilot3 && git log -1 --format=%H
+9940b7874e25137d57177b9c0913281f01ab79ec
+$ cat ~/.globus/userkey.pem
+@@private_key@@
+$ voms-proxy-info -all
+subject   : @@dn_slash@@/CN=1234567890
+@@proxy@@
+$ python -m pytest tests/test_payloads_hold_no_free_text_and_refuse_unconstrained_strings.py
+1 passed

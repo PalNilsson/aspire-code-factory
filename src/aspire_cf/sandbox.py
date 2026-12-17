@@ -7,6 +7,8 @@
     /inputs/role.md         the worker's role prompt
     /inputs/request.md      the request text (untrusted)
     /inputs/artifacts/      the task's earlier artifacts, NNN-<name>
+                            (all of /inputs is redacted: secrets and, for external
+                            models, identifiers are <LABEL_n> placeholders)
     /workspace/<repo-id>/   each repository at the task's pinned commit
     /outputs/result.json    required: outcome, summary, artifacts, metrics
     /outputs/artifacts/     files listed in result.json
@@ -44,8 +46,10 @@ ARTIFACTS_DIR = "artifacts"
 
 
 class _Model(BaseModel):
+    # Unknown fields are ignored: an older agent image must still read the
+    # task.json of a newer factory. Additive changes keep acf.sandbox/v0.
     model_config = ConfigDict(
-        extra="forbid",
+        extra="ignore",
         frozen=True,
         alias_generator=to_camel,
         validate_by_name=True,
@@ -98,6 +102,8 @@ class SandboxTask(_Model):
     role: str = "role.md"
     request: str = "request.md"
     artifacts: list[InputArtifact] = Field(default_factory=list[InputArtifact])
+    #: Artifacts not passed on because they could not be scanned for secrets.
+    withheld: list[str] = Field(default_factory=list[str])
     repositories: list[InputRepository] = Field(default_factory=list[InputRepository])
 
 

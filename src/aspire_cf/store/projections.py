@@ -23,6 +23,7 @@ from aspire_cf.store.events import (
     GateDecided,
     GateOpened,
     LimitExceeded,
+    RedactionApplied,
     RunFinished,
     RunStarted,
     StageEntered,
@@ -213,6 +214,12 @@ def _limit_exceeded(session: Session, task: TaskRow, event: Event, p: LimitExcee
     """Recorded in the log only; the state change that follows is its own event."""
 
 
+def _redaction_applied(session: Session, task: TaskRow, event: Event, p: RedactionApplied) -> None:
+    """Recorded in the log only (audit); the run, if named, must be the task's."""
+    if p.run is not None:
+        _run_of(session, task, p.run, event)
+
+
 def _state_changed(session: Session, task: TaskRow, event: Event, p: TaskStateChanged) -> None:
     if p.state == task.state:
         raise ProjectionError(f"task.state_changed: task {task.id} is already {p.state}")
@@ -265,4 +272,5 @@ _HANDLERS: dict[type[Any], Callable[[Session, TaskRow, Event, Any], None]] = {
     LimitExceeded: _limit_exceeded,
     TaskStateChanged: _state_changed,
     DeliverableCreated: _deliverable_created,
+    RedactionApplied: _redaction_applied,
 }

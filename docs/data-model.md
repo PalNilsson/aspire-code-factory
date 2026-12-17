@@ -105,7 +105,10 @@ so a task and its replays see the same code. Attachments come later.
 | `limit.exceeded` | limit (`max_runs`, `max_cost_usd`, `max_wall_minutes`), stage, maximum, observed |
 | `task.state_changed` | state, reason |
 | `deliverable.created` | kind (`report` with its artifact, `pull-request` with its URL) |
+| `redaction.applied` | run, target (`inputs`, `model_call`), data policy, replacements per rule name, items withheld; never content ([data protection](data-protection.md)) |
 
-Later: `redaction.applied` with the redaction filter
-([data protection](data-protection.md)), `score.recorded` with scorers
-(Phase 6).
+Later: `score.recorded` with scorers (Phase 6).
+
+Redaction placeholders (`<EMAIL_1>`) are numbered per task in the
+`placeholders` table, keyed by the SHA-256 of the original value. It is not
+a projection: events never hold originals, so a rebuild keeps it.

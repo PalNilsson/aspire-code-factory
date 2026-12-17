@@ -5,21 +5,26 @@ starts the sandbox, waits up to the run's timeout, collects the outputs and
 removes the sandbox and the directory. The orchestrator then checks the
 result as for any backend.
 
-D28: what goes into ``/inputs`` is not redacted yet (the redaction filter
-comes next), so sandboxes get no network, and workers that declare secrets
-or egress are refused.
+D28: everything text-like in ``/inputs`` (request, prompts, earlier
+artifacts) is a redacted copy, filtered for the stage model's
+``dataPolicy``; what cannot be scanned (binary files) is withheld. Each
+run's redaction is recorded as a ``redaction.applied`` event. Sandboxes still
+get no network until the model gateway exists, and workers that declare
+secrets or egress are refused.
 """
 
 import logging
 import shutil
 import stat
 import time
-from collections.abc import Callable, Mapping, Sequence
+from collections import Counter
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from pathlib import Path
 
 from aspire_cf.config import Factory
 from aspire_cf.intake import read_intake
 from aspire_cf.orchestrator.backend import RunOutput, RunRequest
+from aspire_cf.redaction import CORE_RULES, Redactor, Rule, UnscannableError
 from aspire_cf.repos import RepoCache
 from aspire_cf.runner.base import Limits, Runner, RunnerError, SandboxSpec, SandboxStatus
 from aspire_cf.runner.outputs import OutputError, collect_outputs
@@ -31,7 +36,7 @@ from aspire_cf.sandbox import (
     ModelInfo,
     SandboxTask,
 )
-from aspire_cf.store import Store
+from aspire_cf.store import RedactionApplied, Store
 
 log = logging.getLogger(__name__)
 
@@ -90,6 +95,7 @@ class SandboxBackend:
         repos: RepoCache,
         limits: Limits = DEFAULT_LIMITS,
         environment: Environment | None = None,
+        rules: Iterable[Rule] = CORE_RULES,
         poll_seconds: float = 0.5,
         sleep: Callable[[float], None] = time.sleep,
         monotonic: Callable[[], float] = time.monotonic,
@@ -106,6 +112,7 @@ class SandboxBackend:
         self._repos = repos
         self._limits = limits
         self._environment = environment
+        self._rules = tuple(rules)
         self._poll = poll_seconds
         self._sleep = sleep
         self._monotonic = monotonic
@@ -188,19 +195,37 @@ class SandboxBackend:
             self._sleep(min(self._poll, remaining))
 
     def _write_inputs(self, request: RunRequest, inputs: Path) -> SandboxTask:
-        """Write ``/inputs``. Not redacted yet; see the module docstring."""
+        """Write ``/inputs``: redacted copies, recorded as one ``redaction.applied``."""
+        policy = request.model.data_policy
+        redactor = Redactor(
+            lambda items: self._store.placeholders(request.task, items), self._rules
+        )
+        counts: Counter[str] = Counter()
+
+        def clean(text: str) -> str:
+            redacted = redactor.redact(text, policy)
+            counts.update(redacted.counts)
+            return redacted.text
+
         record = read_intake(self._store, request.snapshot)
         stage_of = {r.id: r.stage for r in self._store.runs(request.task)}
         total = 0
         artifacts: list[InputArtifact] = []
+        withheld: list[str] = []
         (inputs / ARTIFACTS_DIR).mkdir()
         for item in (a for a in request.inputs if a.kind != "snapshot"):
             data = self._store.artifacts.read(item.digest)
             total += len(data)
             if total > MAX_INPUT_BYTES:
                 raise RunnerError(f"inputs for {request.run} exceed {MAX_INPUT_BYTES} bytes")
+            try:
+                redacted = redactor.redact_bytes(data, policy)
+            except UnscannableError:
+                withheld.append(item.name)
+                continue
+            counts.update(redacted.counts)
             file = f"{ARTIFACTS_DIR}/{len(artifacts):03d}-{item.name}"
-            (inputs / file).write_bytes(data)
+            (inputs / file).write_text(redacted.text, encoding="utf-8")
             artifacts.append(
                 InputArtifact(
                     file=file,
@@ -242,10 +267,23 @@ class SandboxBackend:
             timeout_seconds=int(request.timeout.total_seconds()),
             snapshot=request.snapshot,
             artifacts=artifacts,
+            withheld=withheld,
             repositories=repositories,
         )
-        (inputs / task.prompt).write_text(request.prompt, encoding="utf-8")
-        (inputs / task.role).write_text(request.worker.role_prompt + "\n", encoding="utf-8")
-        (inputs / task.request).write_text(record.request, encoding="utf-8")
+        (inputs / task.prompt).write_text(clean(request.prompt), encoding="utf-8")
+        role = clean(request.worker.role_prompt + "\n")
+        (inputs / task.role).write_text(role, encoding="utf-8")
+        (inputs / task.request).write_text(clean(record.request), encoding="utf-8")
         (inputs / TASK_FILE).write_text(task.model_dump_json(indent=2) + "\n", encoding="utf-8")
+        self._store.append(
+            request.task,
+            "runner",
+            RedactionApplied(
+                run=request.run,
+                target="inputs",
+                policy=policy,
+                counts=dict(counts),
+                withheld=len(withheld),
+            ),
+        )
         return task

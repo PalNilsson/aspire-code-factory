@@ -24,7 +24,7 @@ from aspire_cf.orchestrator import FakeBackend, Orchestrator, RunRequest
 from aspire_cf.repos import RepoCache, resolve_head
 from aspire_cf.runner import DockerRunner, RunnerError, SandboxBackend, SandboxSpec, run_arguments
 from aspire_cf.sandbox import ENV_FAKE_STEP
-from aspire_cf.store import Store, new_run_id
+from aspire_cf.store import RunStarted, StageEntered, Store, new_run_id
 
 IMAGE = os.environ.get("ACF_TEST_SANDBOX_IMAGE", "")
 ROOT = Path(__file__).resolve().parents[1]
@@ -201,9 +201,18 @@ def test_docker_timeout(store: Store, local_hello: Path, mountable: Path) -> Non
     factory = load_factory(local_hello)
     task = intake.submit(store, factory, "x", pin=resolve_head)
     stage = factory.config.blueprint.stages["triage"]
+    run = new_run_id()
+    store.append_all(
+        task,
+        "orchestrator",
+        [
+            StageEntered(stage="triage"),
+            RunStarted(run=run, stage="triage", worker=stage.worker, model=stage.model),
+        ],
+    )
     request = RunRequest(
         task=task,
-        run=new_run_id(),
+        run=run,
         stage="triage",
         attempt=1,
         spec=stage,

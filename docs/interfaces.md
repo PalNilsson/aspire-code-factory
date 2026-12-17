@@ -15,13 +15,17 @@ Every sandbox has the same layout (`aspire_cf.sandbox`):
 | Path | Contents |
 |---|---|
 | `/workspace/<repo-id>/` | Each repository at the commit pinned at intake; no remote |
-| `/inputs/task.json` | Task, run, stage, attempt, declared outcomes, deliverable, worker, model profile, timeout, snapshot digest, file list, repositories |
+| `/inputs/task.json` | Task, run, stage, attempt, declared outcomes, deliverable, worker, model profile, timeout, snapshot digest, file list, withheld artifacts, repositories |
 | `/inputs/prompt.md`, `role.md`, `request.md` | Stage prompt, worker role prompt, request text (untrusted) |
 | `/inputs/artifacts/NNN-<name>` | The task's earlier artifacts |
 | `/outputs/result.json` | Required: outcome, summary, artifact list, metrics |
 | `/outputs/artifacts/` | Files to keep, all listed in `result.json` |
 
-`/inputs` is read-only. The working directory is the repository when there
+`/inputs` is read-only and redacted for the stage model's `dataPolicy`
+([data protection](data-protection.md)); artifacts that cannot be scanned
+are withheld and named in `task.json`. Readers ignore unknown `task.json`
+fields, so older agent images work with newer factories; a breaking change
+gets a new `format`. The working directory is the repository when there
 is one. The sandbox backend (`SandboxBackend`) prepares the directories
 under `ACF_DATA_DIR/runs/<run>`, waits for the sandbox up to the run's
 timeout, reads the outputs and removes sandbox and directories. Outputs are

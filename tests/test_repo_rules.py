@@ -122,3 +122,14 @@ def test_flake8_line_length_matches_ruff() -> None:
     match = re.search(r"^max-line-length\s*=\s*(\d+)", read(ROOT / ".flake8"), re.MULTILINE)
     assert match
     assert int(match.group(1)) == PYPROJECT["tool"]["ruff"]["line-length"]
+
+
+def test_release_runs_the_full_check_first() -> None:
+    release = read(ROOT / ".github" / "workflows" / "release.yml")
+    assert "run: scripts/check.sh" in release
+    assert "needs: check" in release
+
+
+def test_ci_runs_on_the_default_branch() -> None:
+    ci = read(ROOT / ".github" / "workflows" / "ci.yml")
+    assert re.search(r"branches: \[[^\]]*\bmaster\b", ci)

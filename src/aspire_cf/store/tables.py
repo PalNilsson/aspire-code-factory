@@ -133,6 +133,22 @@ class DeliverableRow(Base):
     created_at: Mapped[datetime] = mapped_column(UTCDateTime())
 
 
+class PlaceholderRow(Base):
+    """Redaction placeholders per task (docs/data-protection.md).
+
+    Not a projection: it is not derived from events (which never hold the
+    originals), so a rebuild keeps it. ``digest`` is the SHA-256 of the
+    original value; the originals themselves stay in the artifact store.
+    """
+
+    __tablename__ = "placeholders"
+
+    task: Mapped[str] = mapped_column(String(32), primary_key=True)
+    label: Mapped[str] = mapped_column(String(32), primary_key=True)
+    digest: Mapped[str] = mapped_column(String(64), primary_key=True)
+    number: Mapped[int]
+
+
 #: Projection tables, children first (the order to empty them in).
 PROJECTIONS = (DeliverableRow, TaskArtifactRow, GateRow, RunRow, TaskRow)
 

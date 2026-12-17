@@ -28,9 +28,11 @@ scripts/check.sh            # format, lint, mypy and pyright (strict), shellchec
 scripts/check.sh -k api     # extra arguments go to pytest
 ```
 
-CI runs exactly this script. Tests also enforce repository rules: exact
-pins, actions pinned by SHA, container rules, doc links, and that core
-imports only the standard library and its declared dependencies (D17).
+CI and the release workflow run exactly this script. Tests also enforce
+repository rules: exact pins, actions pinned by SHA, container rules, doc
+links, and that core imports only the standard library and its declared
+dependencies (D17). The redaction corpus (`tests/redaction_corpus/`) fails
+the check if a planted secret or identifier gets through.
 
 ## Run without containers
 

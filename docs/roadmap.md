@@ -24,9 +24,9 @@
 | 3 | Event store, projections, artifacts | Done |
 | 4 | CLI intake, orchestrator with a fake agent backend, replay | Done |
 | 5 | Local container runner, sandbox contract, pinned repositories | Done |
-| 6 | Redaction filter, then sandbox egress per D28 | Next |
-| 7 | Harness bake-off | Planned |
-| 8 | Coding-agent backend, model gateway (local Nemotron, Anthropic) | Planned |
+| 6 | Redaction filter on sandbox inputs, planted-secret corpus, release gate | Done |
+| 7 | Harness bake-off | Next |
+| 8 | Coding-agent backend, model gateway (local Nemotron, Anthropic) with the redaction filter on every call, sandbox egress per D28 | Planned |
 
 Not yet covered by a step: running the orchestrator inside the Compose
 deployment (it needs access to a container engine; open question 9).

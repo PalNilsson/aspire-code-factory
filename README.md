@@ -82,12 +82,13 @@ the deterministic router, the validate stage and the report as an
 alternative to a pull request, and requires an independent reviewer.
 
 **Status** (2026-12-17): Phase 1, the walking skeleton, is in progress;
-steps 1–5 of 8 are done. A request submitted from the CLI is routed, runs
+steps 1–6 of 8 are done. A request submitted from the CLI is routed, runs
 stage by stage in hardened Docker sandboxes against a pinned commit, and
-ends as a report; limits, budgets and replay work. No model is called yet:
-a fake agent stands in until the redaction filter, the harness bake-off and
-the model gateway (steps 6–8). Progress: [roadmap](docs/roadmap.md);
-commands: [development](docs/development.md).
+ends as a report; limits, budgets and replay work. Everything a sandbox
+receives passes the redaction filter, and a planted-secret corpus gates
+every release. No model is called yet: a fake agent stands in until the
+harness bake-off and the model gateway (steps 7–8). Progress:
+[roadmap](docs/roadmap.md); commands: [development](docs/development.md).
 
 ## Documentation
 

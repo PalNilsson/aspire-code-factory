@@ -67,6 +67,7 @@ ignore = [
 "tests/**" = [
     "S104", "S105", "S106", "S108",  # fake secrets, addresses and temp paths
     "S603", "S607",  # tests run git and our own scripts
+    "S311",  # seeded random test data, reproducible on purpose
 ]
 
 [tool.ruff.lint.flake8-tidy-imports]

@@ -1,0 +1,23 @@
+# service configuration dumped by a failing test
+database:
+  url: postgresql://@@url_user@@:@@url_password@@@db.internal.example.org:5432/panda
+  password: "@@password@@"
+aws:
+  access_key_id: @@aws_key_id@@
+  secret_access_key: @@aws_secret@@
+github:
+  token: @@github_token@@
+  fine_grained: @@github_pat@@
+models:
+  anthropic_api_key: @@anthropic_key@@
+  openai: { apiKey: "@@openai_key@@", max_tokens: 4096 }
+notifications:
+  slack: @@slack_token@@
+  maps_key: @@google_key@@
+signing:
+  secret_key = @@hex_secret@@
+owner: @@dn_comma@@
+contact: @@email@@
+paths:
+  cache: /cvmfs/atlas.cern.ch/repo/sw/software/23.0/AthSimulation/23.0.19
+  token_file: /run/secrets/aspire/api_token

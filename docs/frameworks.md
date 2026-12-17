@@ -18,7 +18,7 @@ the factory API and the pack system.
 | Scorers and benchmarks (Phase 6) | Inspect AI | MIT |
 | Chat UI components | assistant-ui | MIT |
 | Local model serving | Ollama, LM Studio, mlx-lm, llama.cpp | MIT (LM Studio: free, not open source) |
-| Redaction filter | detect-secrets, Presidio | Apache 2.0 / MIT |
+| Redaction filter | Own rule engine; detect-secrets or Presidio only if the corpus shows gaps ([why](data-protection.md#redaction-filter)) | — |
 | Durable workflows (if needed) | DBOS | MIT |
 
 All dependencies are pinned to exact versions.

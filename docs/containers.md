@@ -66,9 +66,10 @@ and task, with `--read-only`, `--cap-drop ALL`, `no-new-privileges`,
 `--network none`, `--pull never`, CPU, memory and process limits, a tmpfs
 `/tmp` (also `$HOME`), and the caller's UID with group 0 (10001 when the
 caller is root; never root). Run directories are group-writable for group 0.
-No network is stricter than D28 allows: inputs are not redacted until the
-redaction filter exists, and models are reached through the gateway later.
-Workers that declare `secrets` or `egress` are refused for now.
+`/inputs` holds redacted copies (D28). No network is stricter than D28
+allows; it stays until the model gateway, which sandboxes will reach
+through a dedicated network (Phase 1 step 8). Workers that declare
+`secrets` or `egress` are refused for now.
 `scripts/smoke-sandbox.sh <image>` runs `examples/hello` this way. Until a
 harness image exists (Phase 1 step 8), the factory image is the sandbox
 image: its `acf sandbox fake` is the fake agent.

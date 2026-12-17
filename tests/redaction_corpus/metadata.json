@@ -1,0 +1,13 @@
+{
+  "jobId": 6789012345,
+  "taskId": 41234567,
+  "prodUserID": "@@dn_slash@@",
+  "email": "@@email@@",
+  "transformation": "Sim_tf.py",
+  "outFiles": "HITS.17401217._000123.pool.root.1",
+  "token": "@@opaque_token@@",
+  "headers": {"Authorization": "Bearer @@jwt@@"},
+  "secret": "@@password@@",
+  "commit": "c767fb526c56e3f105fc0f0bacf519be8f45f5c2",
+  "image": "ghcr.io/palnilsson/aspire-factory:0.1.0.dev0-c200396a83c4"
+}

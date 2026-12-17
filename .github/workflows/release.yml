@@ -11,7 +11,21 @@ permissions:
   packages: write
 
 jobs:
+  check:
+    # The full quality gate first: a release never ships if a test fails,
+    # including the planted-secret corpus (docs/data-protection.md).
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version-file: pyproject.toml
+      - run: scripts/check.sh
+
   images:
+    needs: check
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
