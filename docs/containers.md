@@ -25,9 +25,14 @@ Kubernetes.
   dirty tree, records the commit in the image. Never `latest`.
 - Lock file installed with `--no-deps`, then `pip check`.
 - Allow-list `.dockerignore` (`**`, then `!` entries).
-- Write the runtime user's account into the image: git, ssh and Apptainer
-  fail on an unknown UID.
+- Write a default account into the image (`aspire`, UID 10001, GID 0): git,
+  ssh and Apptainer fail on an unknown UID. Any other UID also works because
+  every writable path belongs to group 0; sandboxes that run as another UID
+  and need an account use nss_wrapper.
 - Record image size and build time from the first build.
+- Every image passes a smoke test before release: arbitrary UID, read-only
+  root, no capabilities, refuses to start without credentials.
+  Commands: [development](development.md).
 - **Registry: GitHub Container Registry** (`ghcr.io/<owner>/aspire-…`, lower
   case), not the CERN registries. Release images are built by GitHub Actions
   from tags; public packages need no pull credentials on the cluster.

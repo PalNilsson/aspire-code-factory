@@ -1,0 +1,40 @@
+# Local and aipanda033 deployment. See docs/development.md.
+#   scripts/dev-secrets.sh
+#   scripts/build-images.sh            # prints the image; its tag is ACF_IMAGE_TAG
+#   ACF_IMAGE_TAG=<tag> docker compose up -d
+name: aspire
+
+services:
+  factory:
+    image: ghcr.io/${ACF_IMAGE_OWNER:-palnilsson}/aspire-factory:${ACF_IMAGE_TAG:?set ACF_IMAGE_TAG to the tag printed by scripts/build-images.sh}
+    user: "${ACF_UID:-10001}:0"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    environment:
+      ACF_LOG_LEVEL: ${ACF_LOG_LEVEL:-info}
+      ACF_API_TOKEN_FILE: /run/secrets/aspire/api_token
+      ACF_EXTRA_CA_DIRS: ${ACF_EXTRA_CA_DIRS:-}
+    secrets:
+      - source: api_token
+        target: /run/secrets/aspire/api_token
+    tmpfs:
+      - /tmp:size=64m,mode=1777
+    volumes:
+      - factory-data:/data
+    ports:
+      - "127.0.0.1:${ACF_PORT:-8080}:8080"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/readyz', timeout=2)"]
+      interval: 15s
+      timeout: 3s
+      retries: 3
+      start_period: 5s
+    restart: unless-stopped
+
+secrets:
+  api_token:
+    file: ./.secrets/api_token
+
+volumes:
+  factory-data:

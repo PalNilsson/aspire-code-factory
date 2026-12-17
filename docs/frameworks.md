@@ -23,7 +23,7 @@ the factory API and the pack system.
 
 All dependencies are pinned to exact versions.
 
-## Harness bake-off (Phase 0)
+## Harness bake-off (Phase 1)
 
 The coding-agent harness does most of the work, so it is chosen on evidence:
 three to five historical pilot fixes are reverted and given to each

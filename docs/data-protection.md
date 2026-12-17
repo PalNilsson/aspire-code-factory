@@ -33,6 +33,20 @@ A core component in the model gateway, applied per provider according to its
 Originals stay in the artifact store, readable only by the factory.
 Candidate libraries: detect-secrets (Apache 2.0) and Presidio (MIT).
 
+## Redaction before the sandbox (D28)
+
+Everything placed in a sandbox's `/inputs` (logs, trigger text, evidence from
+packs) is a redacted copy, filtered for the strictest `dataPolicy` the stage
+may use. Placeholders are consistent per task, so inputs and model calls
+agree. The gateway filter still runs on every call, as a second layer.
+
+Because a sandbox then holds nothing confidential, its egress may be relaxed
+until Kubernetes NetworkPolicy is available: internet yes; host, private and
+internal ranges no. This holds only while sandboxes have no credentials:
+models are reached only through the factory gateway with a per-run,
+budget-capped token, and the factory, not the sandbox, pushes to GitHub.
+It does not solve isolation on aipanda033 (host networking; open question 9).
+
 ## Packs add rules
 
 Redaction rules are an extension point. The [PanDA pack](panda-pack.md)

@@ -81,7 +81,9 @@ Compared with the generic factory loop this project started from, ASPIRE adds
 the deterministic router, the validate stage and the report as an
 alternative to a pull request, and requires an independent reviewer.
 
-**Status:** Phase 0 — design. No code yet.
+**Status:** Phase 1 — walking skeleton. Step 1 done: project scaffolding,
+API probes, images and CI. See [roadmap](docs/roadmap.md) and
+[development](docs/development.md).
 
 ## Documentation
 
@@ -115,6 +117,7 @@ alternative to a pull request, and requires an independent reviewer.
 |---|---|
 | [Decisions](docs/decisions.md) | What is decided, proposed and open |
 | [Roadmap](docs/roadmap.md) | Phases and exit criteria |
+| [Development](docs/development.md) | Checks, running locally, building images |
 
 ## Principles
 

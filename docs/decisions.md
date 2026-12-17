@@ -32,6 +32,8 @@
 | D24 | A redaction filter on every model call removes secrets (all providers) and user identifiers (commercial providers); packs add rules. |
 | D25 | Container rules follow the Bamboo lessons: secrets as files, arbitrary UID, read-only root, fail-closed authentication (see [containers](containers.md)). |
 | D26 | Images go to the GitHub Container Registry (`ghcr.io`), not the CERN registries. |
+| D27 | Container runtime on the Mac: Colima (free; Docker CLI, Compose and Buildx work unchanged). |
+| D28 | Sandboxes receive only redacted copies of their inputs, and the gateway filter stays on every model call. Until NetworkPolicy exists, sandbox egress may be relaxed to the internet only (no host, private or internal ranges), provided sandboxes hold no credentials (see [data protection](data-protection.md)). |
 
 ## Proposed
 
@@ -49,8 +51,7 @@
    [frameworks](frameworks.md).
 2. Which CERN AI Gateway models can write code (the gateway is
    OpenAI-compatible with tool calling).
-3. Container runtime on the Mac (Docker Desktop and OrbStack need paid
-   licences in large organisations; Colima and Podman are free).
+3. Resolved: D27.
 4. Which databases the PanDA Kubernetes resource at CERN provides.
 5. What Bamboo returns for a failed job, including the pilot version.
 6. CERN-PTEST details: drop-directory location, pickup confirmation, and

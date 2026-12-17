@@ -1,0 +1,89 @@
+# Development
+
+[← README](../README.md)
+
+## Prerequisites
+
+| Tool | Why |
+|---|---|
+| uv (version pinned in `pyproject.toml`) | Provides Python (`.python-version`), dependencies and tools from `uv.lock` |
+| Colima, Docker CLI, Compose, Buildx | Images and Compose on the Mac (D27) |
+| git, openssl, curl | Build and smoke-test scripts |
+
+## Check
+
+```
+scripts/check.sh            # format, lint, mypy --strict, shellcheck, pytest
+scripts/check.sh -k api     # extra arguments go to pytest
+```
+
+CI runs exactly this script. Tests also enforce repository rules: exact
+pins, actions pinned by SHA, container rules, doc links, and that core
+imports only the standard library and its declared dependencies (D17).
+
+## Run without containers
+
+```
+scripts/dev-secrets.sh      # creates .secrets/api_token (git-ignored)
+ACF_API_TOKEN_FILE=.secrets/api_token uv run acf serve
+curl localhost:8080/readyz
+curl -H "Authorization: Bearer $(cat .secrets/api_token)" localhost:8080/api/v1/version
+```
+
+## Containers on the Mac
+
+```
+brew install colima docker docker-compose docker-buildx
+colima start --vm-type vz --vz-rosetta --cpu 4 --memory 8 --disk 60
+```
+
+Keep the repository under `$HOME`, which Colima mounts by default. Homebrew's
+Compose and Buildx plugins need
+`"cliPluginsExtraDirs": ["/opt/homebrew/lib/docker/cli-plugins"]` in
+`~/.docker/config.json`.
+
+## Build, test and run images
+
+```
+scripts/build-images.sh                            # prints the image name
+scripts/smoke-image.sh "$(cat build/last-image)"   # hardened start-up test
+ACF_IMAGE_TAG=<tag> docker compose up -d
+```
+
+| Mode | Platforms | Result |
+|---|---|---|
+| `--load` (default) | Native | Loaded locally; image env check run |
+| `--all` | amd64 + arm64 | Build cache only |
+| `--push` | amd64 + arm64 | Native build and env check first, then pushed to `ghcr.io` |
+
+`--all` and `--push` need a multi-platform builder:
+`docker buildx create --name acf --driver docker-container --use`.
+Size and build time are appended to `build/image-metrics.tsv`.
+
+Releases: push a tag `v<version>` matching `pyproject.toml`; the release
+workflow pushes `ghcr.io/palnilsson/aspire-factory:<version>-<commit>`. Make
+the package public once, so the cluster pulls it without credentials.
+
+## Configuration
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `ACF_API_TOKEN_FILE` | required | File holding the API token (at least 32 characters) |
+| `ACF_HOST` | `127.0.0.1` (`0.0.0.0` in the image) | Listen address |
+| `ACF_PORT` | `8080` | Listen port |
+| `ACF_LOG_LEVEL` | `info` | `debug`, `info`, `warning`, `error` |
+| `ACF_RUNTIME_DIR` | `<tmp>/aspire-cf` | Writable scratch, e.g. the CA bundle |
+| `ACF_EXTRA_CA_DIRS` | empty | `:`-separated CA directories added to the bundle |
+
+Secrets are read only from `<NAME>_FILE`; if `<NAME>` itself is set, the
+service refuses to start. `/healthz` and `/readyz` are the only routes without
+authentication.
+
+## Dependencies
+
+```
+uv add --bounds exact <package>==<version>               # runtime
+uv add --group dev --bounds exact <package>==<version>   # development
+```
+
+Commit `uv.lock` with the change.
