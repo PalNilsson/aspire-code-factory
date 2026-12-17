@@ -2,13 +2,16 @@
 
 Set ACF_TEST_SANDBOX_IMAGE to an image whose entry point is ``acf`` (e.g. the
 one scripts/build-images.sh prints) to run the integration tests against a
-local Docker engine. The repository must be under a directory the engine can
-mount (on a Mac with Colima: under $HOME).
+local Docker engine. Their data goes under build/ in the repository, which
+the engine must be able to mount (with Colima: under $HOME; pytest's own
+temporary directory is not), or under ACF_TEST_SANDBOX_DIR.
 """
 
 import os
+import shutil
 import stat
 import subprocess
+import tempfile
 from collections.abc import Iterator
 from datetime import timedelta
 from pathlib import Path
@@ -24,6 +27,7 @@ from aspire_cf.sandbox import ENV_FAKE_STEP
 from aspire_cf.store import Store, new_run_id
 
 IMAGE = os.environ.get("ACF_TEST_SANDBOX_IMAGE", "")
+ROOT = Path(__file__).resolve().parents[1]
 
 
 def spec(tmp_path: Path, **overrides: object) -> SandboxSpec:
@@ -134,13 +138,23 @@ needs_image = pytest.mark.skipif(not IMAGE, reason="ACF_TEST_SANDBOX_IMAGE is no
 
 
 @pytest.fixture
-def store(tmp_path: Path) -> Iterator[Store]:
-    with Store.open(tmp_path / "data") as s:
+def mountable() -> Iterator[Path]:
+    """A directory the container engine can mount."""
+    base = Path(os.environ.get("ACF_TEST_SANDBOX_DIR") or ROOT / "build")
+    base.mkdir(parents=True, exist_ok=True)
+    path = Path(tempfile.mkdtemp(prefix="docker-test-", dir=base))
+    yield path
+    shutil.rmtree(path, ignore_errors=True)
+
+
+@pytest.fixture
+def store(mountable: Path) -> Iterator[Store]:
+    with Store.open(mountable / "data") as s:
         yield s
 
 
 def backend(
-    store: Store, factory: Factory, tmp_path: Path, script: dict[str, list[str]]
+    store: Store, factory: Factory, data: Path, script: dict[str, list[str]]
 ) -> SandboxBackend:
     fake = FakeBackend(script)
     return SandboxBackend(
@@ -149,8 +163,8 @@ def backend(
         DockerRunner(),
         image=IMAGE,
         command=("sandbox", "fake"),
-        runs_dir=tmp_path / "data" / "runs",
-        repos=RepoCache(tmp_path / "data" / "repos"),
+        runs_dir=data / "runs",
+        repos=RepoCache(data / "repos"),
         environment=lambda request: {ENV_FAKE_STEP: fake.step(request)},
         poll_seconds=0.2,
     )
@@ -167,11 +181,11 @@ def containers(task: str) -> str:
 
 
 @needs_image
-def test_task_in_docker_sandboxes(store: Store, local_hello: Path, tmp_path: Path) -> None:
+def test_task_in_docker_sandboxes(store: Store, local_hello: Path, mountable: Path) -> None:
     factory = load_factory(local_hello)
     DockerRunner().check(IMAGE)
     task = intake.submit(store, factory, "Fix it", pin=resolve_head)
-    sandboxes = backend(store, factory, tmp_path, {"implement": ["FAIL", "ready"]})
+    sandboxes = backend(store, factory, mountable / "data", {"implement": ["FAIL", "ready"]})
     view = Orchestrator(store, factory, sandboxes).drive(task)
     assert view.state == "done"
     assert [r.status for r in store.runs(task)] == ["succeeded", "failed", "succeeded", "succeeded"]
@@ -179,11 +193,11 @@ def test_task_in_docker_sandboxes(store: Store, local_hello: Path, tmp_path: Pat
     sha = resolve_head(load_factory(local_hello).config.repositories[0].url)
     assert f"Workspace aspire-code-factory: {sha}" in store.artifacts.read(report.digest).decode()
     assert containers(task) == ""
-    assert list((tmp_path / "data" / "runs").iterdir()) == []
+    assert list((mountable / "data" / "runs").iterdir()) == []
 
 
 @needs_image
-def test_docker_timeout(store: Store, local_hello: Path, tmp_path: Path) -> None:
+def test_docker_timeout(store: Store, local_hello: Path, mountable: Path) -> None:
     factory = load_factory(local_hello)
     task = intake.submit(store, factory, "x", pin=resolve_head)
     stage = factory.config.blueprint.stages["triage"]
@@ -200,6 +214,13 @@ def test_docker_timeout(store: Store, local_hello: Path, tmp_path: Path) -> None
         inputs=tuple(store.task_artifacts(task)),
         timeout=timedelta(seconds=3),
     )
-    output = backend(store, factory, tmp_path, {"triage": ["TIMEOUT"]}).run(request)
+    output = backend(store, factory, mountable / "data", {"triage": ["TIMEOUT"]}).run(request)
     assert output.status == "timed_out"
     assert containers(task) == ""
+
+
+def test_unmountable_path_gets_a_hint(fake_docker: Path, tmp_path: Path) -> None:
+    message = "invalid mount config: bind source path does not exist: /x"
+    fake_docker.write_text(f"#!/bin/sh\necho '{message}' >&2\nexit 125\n", encoding="utf-8")
+    with pytest.raises(RunnerError, match="put ACF_DATA_DIR under a directory it mounts"):
+        DockerRunner(str(fake_docker), uid=501).start(spec(tmp_path))

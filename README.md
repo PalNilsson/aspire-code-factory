@@ -81,12 +81,13 @@ Compared with the generic factory loop this project started from, ASPIRE adds
 the deterministic router, the validate stage and the report as an
 alternative to a pull request, and requires an independent reviewer.
 
-**Status:** Phase 1 — walking skeleton. Done: project scaffolding, API
-probes, images and CI; the `factory.yaml` schema and the `examples/hello`
-factory; the event store with projections and artifacts; CLI intake and the
-orchestrator (router, transitions, limits, budgets, replay) with a fake
-agent backend; the local container runner and the sandbox contract. See [roadmap](docs/roadmap.md) and
-[development](docs/development.md).
+**Status** (2026-12-17): Phase 1, the walking skeleton, is in progress;
+steps 1–5 of 8 are done. A request submitted from the CLI is routed, runs
+stage by stage in hardened Docker sandboxes against a pinned commit, and
+ends as a report; limits, budgets and replay work. No model is called yet:
+a fake agent stands in until the redaction filter, the harness bake-off and
+the model gateway (steps 6–8). Progress: [roadmap](docs/roadmap.md);
+commands: [development](docs/development.md).
 
 ## Documentation
 

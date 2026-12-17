@@ -53,11 +53,12 @@ checked outcome reaches the event log.
 - `direct-model` calls a model with prepared context and no workspace
   access. Used by reviewer and reporter.
 - `fake` (tests and `acf task --backend fake`) stands in for every worker's
-  backend and calls no model. `sandbox-fake` runs the same fake agent
-  inside a sandbox (`acf sandbox fake`), to exercise runner and contract
-  until a harness replaces it. It picks each run's outcome from a script by stage and attempt, or else the first
-  declared outcome, and writes a report where one is required; its output
-  depends only on stage, attempt and snapshot.
+  backend and calls no model. It picks each run's outcome from a script by
+  stage and attempt, or else the first declared outcome, and writes a
+  report where one is required; its output depends only on stage, attempt
+  and snapshot. `sandbox-fake` runs the same fake agent inside a sandbox
+  (`acf sandbox fake`), to exercise runner and contract until a harness
+  replaces it.
 
 The interface (`aspire_cf.orchestrator.backend`): `run(RunRequest) →
 RunOutput`. The request carries task, run, stage and attempt, the stage,

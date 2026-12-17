@@ -4,20 +4,32 @@
 
 ## Factory
 
-| Phase | Scope | Exit criterion |
-|---|---|---|
-| 0 | Design documents; cluster questions sent | Design reviewed; Mac container runtime chosen (D27) |
-| 1 | CLI intake, router, triage → implement → deliver; generic example factory; SQLite event log; orchestrator with limits and budgets, tested with a fake agent backend; all in containers (Docker Compose); redaction filter; then the harness bake-off, the coding-agent backend and local Nemotron and Anthropic models | A trivial task completes and can be replayed, with no packs installed; planted secrets never reach a model; images pass the secret check; harness chosen; open question 2 answered |
-| 2 | Spec gate, independent reviewer, limits and budgets with real models | Ambiguous task stops at the gate; bad diff is bounced, then escalated |
-| 3 | API, dashboard, MCP server | Spec approved from the dashboard; AskPanDA reads task status |
-| 4 | PanDA pack (Bamboo), pilot example factory, GitHub trigger | Known historical pilot bugs fixed on the fork with evidence; core tests still pass without the pack |
-| 5 | AskPanDA findings become tasks | One real error cluster becomes a reviewed report |
-| 6 | Scorers, benchmarks, self-improvement | A configuration change chosen by benchmark |
-| 7 | Kubernetes deployment, sign-in | Phase 4 tasks run on the cluster with the same results |
+| Phase | Status | Scope | Exit criterion |
+|---|---|---|---|
+| 0 | Done | Design documents; cluster questions sent | Design reviewed; Mac container runtime chosen (D27) |
+| 1 | In progress | CLI intake, router, triage → implement → deliver; generic example factory; SQLite event log; orchestrator with limits and budgets, tested with a fake agent backend; all in containers (Docker Compose); redaction filter; then the harness bake-off, the coding-agent backend and local Nemotron and Anthropic models | A trivial task completes and can be replayed, with no packs installed; planted secrets never reach a model; images pass the secret check; harness chosen; open question 2 answered |
+| 2 | Planned | Spec gate, independent reviewer, limits and budgets with real models | Ambiguous task stops at the gate; bad diff is bounced, then escalated |
+| 3 | Planned | API, dashboard, MCP server | Spec approved from the dashboard; AskPanDA reads task status |
+| 4 | Planned | PanDA pack (Bamboo), pilot example factory, GitHub trigger | Known historical pilot bugs fixed on the fork with evidence; core tests still pass without the pack |
+| 5 | Planned | AskPanDA findings become tasks | One real error cluster becomes a reviewed report |
+| 6 | Planned | Scorers, benchmarks, self-improvement | A configuration change chosen by benchmark |
+| 7 | Planned | Kubernetes deployment, sign-in | Phase 4 tasks run on the cluster with the same results |
 
-Phase 1 order: scaffolding → `factory.yaml` schema and `examples/hello` →
-event store → orchestrator with a fake backend → local container runner →
-redaction filter → harness bake-off → coding-agent backend and model gateway.
+### Phase 1 progress
+
+| Step | Content | Status |
+|---|---|---|
+| 1 | Scaffolding: package, API probes, images, CI | Done |
+| 2 | `factory.yaml` schema and `examples/hello` | Done |
+| 3 | Event store, projections, artifacts | Done |
+| 4 | CLI intake, orchestrator with a fake agent backend, replay | Done |
+| 5 | Local container runner, sandbox contract, pinned repositories | Done |
+| 6 | Redaction filter, then sandbox egress per D28 | Next |
+| 7 | Harness bake-off | Planned |
+| 8 | Coding-agent backend, model gateway (local Nemotron, Anthropic) | Planned |
+
+Not yet covered by a step: running the orchestrator inside the Compose
+deployment (it needs access to a container engine; open question 9).
 
 ## Chat UI
 

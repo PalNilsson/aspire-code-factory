@@ -115,7 +115,15 @@ class DockerRunner:
                 ) from None
 
     def start(self, spec: SandboxSpec) -> None:
-        self._run(run_arguments(spec, self._uid))
+        try:
+            self._run(run_arguments(spec, self._uid))
+        except RunnerError as exc:
+            if "bind source path does not exist" in str(exc):
+                raise RunnerError(
+                    f"{exc}\nThe container engine cannot see {spec.inputs.parent}: put "
+                    "ACF_DATA_DIR under a directory it mounts (with Colima: under $HOME)"
+                ) from None
+            raise
 
     def status(self, run: str) -> SandboxStatus:
         out = self._run(

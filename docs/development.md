@@ -133,8 +133,11 @@ ACF_TEST_SANDBOX_IMAGE="$(cat build/last-image)" uv run pytest tests/test_docker
 ```
 
 `ACF_DATA_DIR` must be under a directory the engine can mount (under
-`$HOME` with Colima); `ACF_DATA_DIR/runs` holds run directories while they
-run, `ACF_DATA_DIR/repos` the repository mirrors.
+`$HOME` with Colima, which does not mount `/tmp` or `/var/folders`);
+`ACF_DATA_DIR/runs` holds run directories while they run,
+`ACF_DATA_DIR/repos` the repository mirrors. The smoke script and the
+Docker tests therefore work under `build/` (tests: `ACF_TEST_SANDBOX_DIR`
+to change it).
 
 `--fake STAGE=STEP[,STEP...]` gives the outcome of each attempt of a stage;
 a step is a declared outcome, `FAIL`, `TIMEOUT` or `INVALID` (an undeclared
